@@ -17,6 +17,8 @@ export interface RunResult {
   durationMs: number;
   stdoutTail: string;
   stderrTail: string;
+  /** Last `::step <n>::` marker seen anywhere in the output (0 if none). Long pip output pushes markers out of the tail. */
+  lastStep: number;
 }
 
 export interface Podman {
@@ -32,6 +34,8 @@ export function createPodman(spawnFn = spawn): Podman {
       const args = [
         'run', '--rm', '--pull=never',
         '--label', `night-hire.run=${opts.runId}`,
+        // The fresh clone is the only thing the new hire gets: mounted at /work, which is also the working directory.
+        '-v', `${opts.repoDir}:/work`, '-w', '/work',
         opts.image,
         'bash', '-lc', opts.script
       ];
@@ -46,12 +50,22 @@ export function createPodman(spawnFn = spawn): Podman {
 
       const timer = setTimeout(() => {
         timedOut = true;
-        spawnFn('podman', ['kill', '--label', `night-hire.run=${opts.runId}`]);
+        // `podman kill` has no label option: find this run's containers by label and remove them.
+        const ps = spawnFn('podman', ['ps', '-q', '--filter', `label=night-hire.run=${opts.runId}`]);
+        let ids = '';
+        ps.stdout?.on('data', (d) => (ids += d));
+        ps.on('close', () => {
+          const list = ids.trim().split('\n').filter(Boolean);
+          if (list.length > 0) spawnFn('podman', ['rm', '-f', ...list]);
+        });
         child.kill();
       }, opts.timeoutSec * 1000);
 
+      let lastStep = 0;
       child.stdout.on('data', (data) => {
-        stdout += data.toString();
+        const text = data.toString();
+        for (const m of text.matchAll(/::step (\d+)::/g)) lastStep = Number(m[1]);
+        stdout += text;
         if (stdout.length > 4000) stdout = stdout.slice(-4000);
       });
 
@@ -77,6 +91,7 @@ export function createPodman(spawnFn = spawn): Podman {
         durationMs: Date.now() - startTime,
         stdoutTail: stdout,
         stderrTail: stderr,
+        lastStep,
       };
     },
 
@@ -99,9 +114,15 @@ export function createPodman(spawnFn = spawn): Podman {
 
     pickImages(lang: 'python' | 'node'): string[] {
       if (lang === 'python') {
-        return ['python:3.12-slim', 'python:3.13-slim', 'python:3.14-slim'];
+        return ['docker.io/library/python:3.12-slim', 'docker.io/library/python:3.13-slim', 'docker.io/library/python:3.14-slim'];
       }
-      return ['node:22-slim'];
+      return ['docker.io/library/node:22-slim'];
     }
   };
 }
+
+// Plain functions over a default instance, for callers that don't need to inject a fake spawn.
+const defaultPodman = createPodman();
+export const runInContainer = (opts: RunOpts) => defaultPodman.runInContainer(opts);
+export const sweepContainers = (runId?: string) => defaultPodman.sweepContainers(runId);
+export const pickImages = (lang: 'python' | 'node') => defaultPodman.pickImages(lang);
