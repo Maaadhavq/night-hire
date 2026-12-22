@@ -59,8 +59,8 @@ npx tsx src/cli.ts report          # the morning report for the current night
 npx tsx src/cli.ts verify          # check the night log's hash chain
 ```
 
-Keys live in `~/.config/night-hire/secrets.env` (`GEMINI_API_KEY`, `GITHUB_TOKEN`, `SONAR_TOKEN`), never in the repo or
-the logs. The GitHub token is fine-grained: only the target repos, only contents, issues and pull requests.
+Keys live in `~/.config/night-hire/secrets.env` (`GEMINI_API_KEY`, `GITHUB_TOKEN`; `SONAR_TOKEN` only for private
+SonarQube projects), never in the repo or the logs. The GitHub token is fine-grained: only the target repos, only contents, issues and pull requests.
 
 ## Models (free)
 

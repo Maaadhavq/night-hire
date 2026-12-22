@@ -153,7 +153,11 @@ export function buildMorningReport({ nightId, runsDir, workDir }: MorningReportI
     const first = open[0];
     const where = versionList(open.map((f) => f.version));
     const cause = String(first.r.cause ?? '');
-    const describe = CAUSE[cause] ?? ((w: string) => `${cause ? cause.replace(/-/g, ' ') : 'setup failed'} (${w})`);
+    const mentorCause = /cause:\s*([^;]+)/i.exec(String(first.r.mentor ?? ''))?.[1]?.trim();
+    const describe = CAUSE[cause] ??
+      (mentorCause
+        ? (w: string) => `setup failed on ${w}; the Mentor's reading: ${mentorCause}`
+        : (w: string) => `setup failed on ${w} for a reason the rules don't know yet (the night log has the error)`);
     let line = describe(where);
     const reason = first.fix?.status === 'needs-you' ? FIX_REASON[String(first.fix.reason)] : undefined;
     if (reason) line += `; ${reason}`;

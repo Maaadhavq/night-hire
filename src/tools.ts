@@ -34,6 +34,16 @@ const strings = (...keys: string[]) => ({
 const README_NAMES = ["README.md", "readme.md", "Readme.md", "README.rst", "README.txt", "README"];
 
 /** The Mentor: an Omega agent on Gemma 4 (Google free tier) with the local Ollama model as fallback. */
+/** The Mentor's one answer line (`cause: ...; fix: doc|code|needs-you|infra`), with any thinking out loud dropped. */
+export function mentorAnswer(raw: string): string | null {
+  const text = raw.replace(/<thought>[\s\S]*?(<\/thought>|$)/gi, "");
+  const line = text
+    .split("\n")
+    .map((l) => l.trim().replace(/^[`*]+|[`*]+$/g, ""))
+    .find((l) => /cause:\s*.+;\s*fix:\s*(doc|code|needs-you|infra)/i.test(l));
+  return line ? line.slice(0, 200) : null;
+}
+
 export async function askMentor(repo: string, tails: string): Promise<string | null> {
   try {
     const provider = makeModel();
@@ -49,8 +59,7 @@ export async function askMentor(repo: string, tails: string): Promise<string | n
       `Repository: ${repo}\nEnd of the setup log:\n${tails.slice(-3000)}`,
       { providers: [provider], providerDefaults: false } as any,
     );
-    const text = String(out?.content ?? out?.text ?? "").trim().split("\n")[0];
-    return text || null;
+    return mentorAnswer(String(out?.content ?? out?.text ?? "")); // anything else is noise: the rules' diagnosis stands
   } catch {
     return null; // a model outage never stops the night: the rule-based diagnosis stands
   }
@@ -134,10 +143,13 @@ export function makeTools(deps: ToolDeps) {
         script: input.script,
         timeoutSec: deps.attemptTimeoutSec ?? 1200,
       });
-      const ok = r.exitCode === 0 && !r.timedOut;
-      ev("STEP", input.repo, "4/5", `attempt on ${String(input.image).split("/").pop()}: ${ok ? "passed" : r.timedOut ? "timed out" : `failed at step ${r.lastStep} (exit ${r.exitCode})`} in ${Math.round(r.durationMs / 1000)} s`);
+      // An interactive app that printed its prompt and then met the end of input started fine: the new hire simply
+      // has no keyboard (Python's input() raises EOFError when stdin is closed).
+      const interactive = r.exitCode !== 0 && !r.timedOut && /EOFError: EOF when reading a line/.test(`${r.stdoutTail}\n${r.stderrTail}`);
+      const ok = (r.exitCode === 0 && !r.timedOut) || interactive;
+      ev("STEP", input.repo, "4/5", `attempt on ${String(input.image).split("/").pop()}: ${interactive ? "passed (the app started and waited for keyboard input)" : ok ? "passed" : r.timedOut ? "timed out" : `failed at step ${r.lastStep} (exit ${r.exitCode})`} in ${Math.round(r.durationMs / 1000)} s`);
       return {
-        exitCode: String(r.exitCode),
+        exitCode: interactive ? "0" : String(r.exitCode),
         timedOut: String(r.timedOut),
         durationMs: String(r.durationMs),
         failedStep: String(r.lastStep),

@@ -21,7 +21,7 @@ fi
 # Wait for the shift to name the night, then follow the supervisor's notes and the night log together.
 for _ in $(seq 1 60); do
   NIGHT="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['nightId'])" "$NH/shift.json" 2>/dev/null)"
-  [ -n "$NIGHT" ] && [ -f "$RUNS/$NIGHT/night-shift.log" ] && break
+  [[ -n "$NIGHT" ]] && [[ -f "$RUNS/$NIGHT/night-shift.log" ]] && break
   sleep 2
 done
 exec tail -n 40 -F "$NH/supervisor.log" "$RUNS/${NIGHT:-unknown}/night-shift.log"
