@@ -28,6 +28,8 @@ export interface ShiftOptions {
   sweep?: () => Promise<void>;
   /** Check a repo again after this many hours even without a new commit. Default 2. */
   recheckHours?: number;
+  /** A check that hit a network hiccup (or crashed) is retried after this many minutes. Default 20. */
+  networkRetryMinutes?: number;
   /** Minutes between looks for new commits once every repo is checked. Default 10. */
   watchMinutes?: number;
   /** Latest commit on the repo's default branch, or null if unknown. */
@@ -81,6 +83,7 @@ export async function runShift(opts: ShiftOptions): Promise<{ nightId: string; c
   const owner = opts.owner ?? "Maaadhavq";
   const recheckMs = (opts.recheckHours ?? 2) * 3600_000;
   const watchMs = (opts.watchMinutes ?? 10) * 60_000;
+  const networkRetryMs = (opts.networkRetryMinutes ?? 20) * 60_000;
   const remoteHead = opts.remoteHead ?? gitRemoteHead;
   fs.mkdirSync(workDir, { recursive: true });
   const lock = acquireLock(path.join(workDir, "shift.lock")); // throws if another shift is alive
@@ -138,8 +141,11 @@ export async function runShift(opts: ShiftOptions): Promise<{ nightId: string; c
             const age = Date.now() - Date.parse(last.finishedAt);
             if (head === undefined) head = remoteHead(owner, t.repo);
             const changed = !!head && !!last.commit && !head.startsWith(last.commit);
-            if (!changed && age < recheckMs) {
-              nextDue = Math.min(nextDue, Date.parse(last.finishedAt) + recheckMs);
+            // Not the repo's fault: a network hiccup or a crashed check is tried again soon, not in two hours.
+            const hiccup = last.cause === "network" || last.status === "error";
+            const due = hiccup ? Math.min(recheckMs, networkRetryMs) : recheckMs;
+            if (!changed && age < due) {
+              nextDue = Math.min(nextDue, Date.parse(last.finishedAt) + due);
               continue;
             }
             event(
@@ -148,7 +154,9 @@ export async function runShift(opts: ShiftOptions): Promise<{ nightId: string; c
               null,
               changed
                 ? `new commit ${head!.slice(0, 7)} on the default branch (last checked ${last.commit}): checking again on ${tag}`
-                : `last checked ${Math.round(age / 60_000)} min ago on ${tag}: checking again (base images and package indexes change overnight)`,
+                : hiccup
+                  ? `the check on ${tag} ${Math.round(age / 60_000)} min ago hit a network hiccup: trying again`
+                  : `last checked ${Math.round(age / 60_000)} min ago on ${tag}: checking again (base images and package indexes change overnight)`,
             );
           }
           ran++;

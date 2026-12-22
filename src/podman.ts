@@ -52,6 +52,9 @@ export function createPodman(spawnFn = spawn): Podman {
         // Package downloads are cached between checks (pip and npm caches only), so re-checks don't download the
         // same files again all night. The container and the clone are still brand new every time.
         '-v', `${cacheDir('pip')}:/root/.cache/pip`, '-v', `${cacheDir('npm')}:/root/.npm`,
+        // Build tools may not download a Rust compiler mid-check: a missing ready-made build then fails in seconds
+        // with pip's own error, instead of a 15-minute download-and-compile that fails anyway (no C linker here).
+        '-e', 'MATURIN_NO_INSTALL_RUST=1',
         opts.image,
         'bash', '-lc', opts.script
       ];

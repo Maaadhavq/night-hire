@@ -47,3 +47,30 @@ test("after round 1 the shift waits while nothing changes, and re-checks a repo 
   assert.match(log, /RECHECK.*new commit/);
   assert.ok((log.match(/\sWAIT\s/g) ?? []).length >= 2, "waits between rounds");
 });
+
+test("a check that hit a network hiccup is tried again soon, not after the long re-check wait", async () => {
+  let calls = 0;
+  const flaky = async () => {
+    calls++;
+    return calls === 1
+      ? { exitCode: 1, timedOut: false, durationMs: 10, lastStep: 1, stdoutTail: "::step 1::", stderrTail: "WARNING: Retrying... ReadTimeoutError: HTTPSConnectionPool(host='files.pythonhosted.org'): Read timed out." }
+      : { exitCode: 0, timedOut: false, durationMs: 10, lastStep: 1, stdoutTail: "ok", stderrTail: "" };
+  };
+  fs.rmSync(path.join(process.env.NIGHT_HIRE_WORK_DIR!, "shift.json"), { force: true });
+  const r = await runShift({
+    hours: 0.0012, // about 4 s
+    mode: "check",
+    targets: [{ repo: `file://${repoDir}`, lang: "python" }],
+    deps: { run: flaky, mentor: async () => null },
+    images: () => ["docker.io/library/python:3.12-slim"],
+    sweep: async () => {},
+    watchMinutes: 0.005,
+    recheckHours: 10,
+    networkRetryMinutes: 0.01, // 0.6 s
+    remoteHead: () => null,
+  });
+  const log = fs.readFileSync(path.join(process.env.NIGHT_HIRE_RUNS_DIR!, r.nightId, "night-shift.log"), "utf8");
+  assert.match(log, /RESULT .*fail: network/);
+  assert.match(log, /RECHECK .*network hiccup: trying again/);
+  assert.match(log, /RESULT .*pass on python:3\.12-slim/);
+});

@@ -76,6 +76,8 @@ SonarQube projects), never in the repo or the logs. The GitHub token is fine-gra
 - Databases, secrets and paid services are never faked: the report says what a person must provide.
 - Package downloads are cached between checks (the pip and npm caches only), so re-checks don't download the same
   files all night; the container and the clone are brand new every time.
+- A network hiccup is retried after 20 minutes. Build tools may not download a Rust compiler mid-check
+  (`MATURIN_NO_INSTALL_RUST=1`), so a missing ready-made build fails in seconds with pip's own error.
 
 ## Built with
 

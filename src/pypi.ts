@@ -75,7 +75,10 @@ const newerReleases = (releases: string[] | undefined, than: string) =>
 /** The package that failed to build, from pip's error output. */
 export function failingPackage(output: string): string | null {
   const m = /╰─>\s*([A-Za-z0-9][A-Za-z0-9_.-]*)/.exec(output) ?? /Failed (?:building|to build) wheel for ([A-Za-z0-9][A-Za-z0-9_.-]*)/.exec(output);
-  return m ? m[1] : null;
+  if (m) return m[1];
+  // A build that never finished: the last source archive pip downloaded is the one it was compiling.
+  const sdists = [...output.matchAll(/Downloading ([A-Za-z0-9][A-Za-z0-9_.]*?(?:-[A-Za-z][A-Za-z0-9_.]*)*)-\d[^\s/]*\.tar\.gz/g)];
+  return sdists.length ? sdists[sdists.length - 1][1] : null;
 }
 
 /**

@@ -138,7 +138,8 @@ export async function tryFix(
   const show = (rev: string, file: string) => ops.sh(GIT, ["show", `${rev}:${file}`], dir);
   const before = (f: string) => { const s = show(baseSha, f); return s.code === 0 ? s.out : ""; };
   const after = (f: string) => { const s = show("HEAD", f); return s.code === 0 ? s.out : ""; };
-  const errTail = String((loadJson(checkpointPath(r.runId), null) as any)?.state?.nodes?.attempt?.content?.stderrTail ?? "").slice(-1500);
+  const attemptOut = (loadJson(checkpointPath(r.runId), null) as any)?.state?.nodes?.attempt?.content ?? {};
+  const errTail = `${String(attemptOut.stdoutTail ?? "").slice(-800)}\n${String(attemptOut.stderrTail ?? "").slice(-1200)}`.trim();
   let sessionId = record?.sessionId ?? "";
   let feedback = "";
   let v: RunResult | undefined;
