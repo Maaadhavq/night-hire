@@ -49,14 +49,22 @@ export function extractSetupScript(readmeText: string): { steps: Step[]; finding
 
       if (trimmed !== '' && !trimmed.startsWith('#')) {
         let cmd = trimmed;
+        const prompted = cmd.startsWith('$ ');
         if (cmd.startsWith('$ ')) {
           cmd = cmd.slice(2).trim();
         } else if (cmd.startsWith('> ')) {
           cmd = cmd.slice(2).trim();
         }
+        // ASCII diagrams are not commands: "[Sensor Simulator] --POST-->", a lone "|" or "v", box-drawing lines.
+        if (/^\[[^\]]*\](\s|$)|^[|+\\/v^]\s*$|[─│┌┐└┘├┤┬┴┼═║╔╗╚╝]|-->|<--/.test(cmd)) {
+          continue;
+        }
+        // A block with no language tag holds commands only if a line starts with a known command or a "$ " prompt.
+        const knownCommand = allowedCommands.some(c => cmd.startsWith(c + ' ') || cmd === c);
+        const trusted = fenceLang === '' ? knownCommand || prompted : isCommandFence || knownCommand;
 
         if (cmd !== '') {
-          if (isCommandFence || allowedCommands.some(c => cmd.startsWith(c + ' ') || cmd === c)) {
+          if (trusted) {
             let translatedCmd = cmd;
             let source: 'readme' | 'inferred' = 'readme';
 
@@ -82,7 +90,11 @@ export function extractSetupScript(readmeText: string): { steps: Step[]; finding
               if (match && match[1]) {
                 venvName = match[1];
               }
-              translatedCmd = `. ${venvName}/bin/activate`;
+              // Translate only the activate part, so "python -m venv .venv && .venv\\Scripts\\activate" keeps creating the venv.
+              const activatePart = /[^\s&;]*\\Scripts\\activate(?:\.bat|\.ps1)?/i;
+              translatedCmd = /&&|;/.test(cmd) && activatePart.test(cmd)
+                ? cmd.replace(activatePart, `. ${venvName}/bin/activate`)
+                : `. ${venvName}/bin/activate`;
               source = 'inferred';
               if (!windowsFindingAdded) {
                 windowsFindingAdded = true;
@@ -91,6 +103,14 @@ export function extractSetupScript(readmeText: string): { steps: Step[]; finding
                   message: 'Windows virtual environment setup command detected',
                   severity: 'info',
                 });
+              }
+            } else if (/^copy\s+\S+\s+\S+/i.test(cmd)) {
+              // Windows "copy a b": a Linux newcomer types cp.
+              translatedCmd = cmd.replace(/^copy\s+/i, 'cp ');
+              source = 'inferred';
+              if (!windowsFindingAdded) {
+                windowsFindingAdded = true;
+                findings.push({ kind: 'windows-only', message: 'Windows command detected', severity: 'info' });
               }
             } else if (/^py\s+/.test(cmd)) {
               translatedCmd = cmd.replace(/^py\s+/, 'python ');
