@@ -31,3 +31,9 @@ test("the package being compiled is read from the last source download", () => {
   assert.equal(failingPackage(hang), "pydantic_core");
   assert.equal(failingPackage("  Downloading psycopg2-binary-2.9.10.tar.gz (385 kB)\n  Preparing metadata (pyproject.toml): still running..."), "psycopg2-binary");
 });
+
+test("a step cut off mid-download is a slow network, not the repo's fault", () => {
+  const d = diagnose({ repo: "r", step: "1", stdoutTail: "Downloading sqlalchemy-2.1.10-cp312-cp312-manylinux2014_x86_64.whl (4.8 MB)\n   ━━━━━━━━━━━━━━━━━━━━ 1.2/4.8 MB 16.1 kB/s eta 0:03:41", stderrTail: "", findings: [] });
+  assert.equal(d.cause, "network");
+  assert.equal(d.fixKind, "infra");
+});

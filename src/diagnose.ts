@@ -73,6 +73,15 @@ export function diagnose({ repo, step, stdoutTail, stderrTail, findings }: { rep
     summary = "No ready-made build for this Python: pip tried to compile one and ran out of time.";
   }
 
+  // Cut off mid-download (the last thing pip printed is a download or its progress bar): the connection was too slow,
+  // not the repo's fault. The night tries it again soon, and the download cache keeps what already arrived.
+  if (cause === "unknown" && /(^\s*Downloading \S+|━+.*\b(kB|MB)\/s)/.test(lastLine)) {
+    cause = "network";
+    fixKind = "infra";
+    confident = true;
+    summary = "Downloads were too slow: the step ran out of time mid-download.";
+  }
+
   if (cause === "unknown") {
     if (findings.includes("no-setup-steps")) {
       cause = "no-setup-steps";

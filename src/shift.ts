@@ -121,9 +121,15 @@ export async function runShift(opts: ShiftOptions): Promise<{ nightId: string; c
       saveJson(roundPath(), { nightId: shift.nightId, round });
       let ran = 0;
       let nextDue = Number.POSITIVE_INFINITY;
-      for (const t of targets) {
-        let head: string | null | undefined; // looked up at most once per repo per round
-        for (const image of images(t.lang)) {
+      // Breadth-first, newest version first: every repo gets the newest Python (what most newcomers install, and where
+      // old pins break) before any repo gets the older ones, so even a slow network gives every repo a verdict early.
+      const order = (lang: "python" | "node") => [...images(lang)].reverse();
+      const depth = Math.max(0, ...targets.map((x) => order(x.lang).length));
+      const heads = new Map<string, string | null>(); // looked up at most once per repo per round
+      for (let level = 0; level < depth; level++) {
+        for (const t of targets) {
+          const image = order(t.lang)[level];
+          if (!image) continue;
           if (timeLeft() <= 0) break;
           const tag = tagOf(image);
           const runId = `${shift.nightId}-${repoLabel(t.repo)}-${tag}${round > 1 ? `-c${round}` : ""}`;
@@ -139,7 +145,8 @@ export async function runShift(opts: ShiftOptions): Promise<{ nightId: string; c
           const last = lastResult(shift.nightId, repoLabel(t.repo), tag);
           if (last) {
             const age = Date.now() - Date.parse(last.finishedAt);
-            if (head === undefined) head = remoteHead(owner, t.repo);
+            if (!heads.has(t.repo)) heads.set(t.repo, remoteHead(owner, t.repo));
+            const head = heads.get(t.repo) ?? null;
             const changed = !!head && !!last.commit && !head.startsWith(last.commit);
             // Not the repo's fault: a network hiccup or a crashed check is tried again soon, not in two hours.
             const hiccup = last.cause === "network" || last.status === "error";

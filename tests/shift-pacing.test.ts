@@ -74,3 +74,30 @@ test("a check that hit a network hiccup is tried again soon, not after the long 
   assert.match(log, /RECHECK .*network hiccup: trying again/);
   assert.match(log, /RESULT .*pass on python:3\.12-slim/);
 });
+
+test("round 1 is breadth-first, newest version first: every repo on the newest Python before any older one", async () => {
+  // Repo folders of its own, so no check from an earlier test in this file can collide with these.
+  const a = path.join(tmp, "order-a");
+  const b = path.join(tmp, "order-b");
+  fs.cpSync(repoDir, a, { recursive: true });
+  fs.cpSync(repoDir, b, { recursive: true });
+  fs.rmSync(path.join(process.env.NIGHT_HIRE_WORK_DIR!, "shift.json"), { force: true });
+  fs.rmSync(path.join(process.env.NIGHT_HIRE_WORK_DIR!, "round.json"), { force: true });
+  const r = await runShift({
+    hours: 0.0008, // about 3 s
+    mode: "check",
+    targets: [{ repo: `file://${a}`, lang: "python" }, { repo: `file://${b}`, lang: "python" }],
+    deps: { run: async () => ({ exitCode: 0, timedOut: false, durationMs: 5, lastStep: 1, stdoutTail: "ok", stderrTail: "" }), mentor: async () => null },
+    images: () => ["docker.io/library/python:3.12-slim", "docker.io/library/python:3.14-slim"],
+    sweep: async () => {},
+    watchMinutes: 0.01,
+    recheckHours: 10,
+    remoteHead: () => null,
+  });
+  const log = fs.readFileSync(path.join(process.env.NIGHT_HIRE_RUNS_DIR!, r.nightId, "night-shift.log"), "utf8");
+  const order = log
+    .split("\n")
+    .filter((l) => /\sRESULT\s/.test(l) && /order-[ab]/.test(l))
+    .map((l) => `${/(order-[ab])/.exec(l)?.[1]} ${/python:(3\.\d+)/.exec(l)?.[1]}`);
+  assert.deepEqual(order, ["order-a 3.14", "order-b 3.14", "order-a 3.12", "order-b 3.12"], log);
+});
