@@ -1,0 +1,31 @@
+{
+  "_help": "Repos Night Hire checks each night. All public and owned by Maaadhavq. The crew opens pull requests on branches named night-hire/<repo>/<fingerprint> and never merges or pushes to the default branch. Notes come from the 21 Dec probe (PLAN.md section 7).",
+  "owner": "Maaadhavq",
+  "pr_policy": "pull requests only, never merge, never push to the default branch",
+  "targets": [
+    {"repo": "employee-management-api", "lang": "python", "notes": "pip install fails on Python 3.14: pydantic-core==2.27.2 won't build; README doesn't state a Python version; needs a database and a secret"},
+    {"repo": "inventory-management-api", "lang": "python", "notes": "pip install fails on Python 3.14: psycopg2-binary==2.9.10 won't build; README has no setup commands; needs a database"},
+    {"repo": "sensor-data-pipeline", "lang": "python", "notes": "pip install fails on Python 3.14: pydantic-core==2.27.2; needs a database; ships Docker files"},
+    {"repo": "beacon", "lang": "python", "notes": "pip install fails on Python 3.14: pydantic-core==2.27.2; Windows-flavoured README commands; ships Docker files"},
+    {"repo": "sales-etl-pipeline", "lang": "python", "notes": "installs on 3.12 to 3.14; needs a database; Windows-flavoured commands"},
+    {"repo": "student-management-cli", "lang": "python", "notes": "no requirements.txt or pyproject; one setup command; Python version not stated"},
+    {"repo": "csv-to-json-converter", "lang": "python", "notes": "no requirements.txt or pyproject; Windows-flavoured commands"},
+    {"repo": "job-finder", "lang": "python", "notes": "installs on 3.12 to 3.14; README is Windows-first (py start_app.py)"},
+    {"repo": "PAD-peripheral-artery-disease-detection", "lang": "python", "notes": "installs on 3.12 to 3.14; has notebooks; Windows-flavoured commands"},
+    {"repo": "linguistic-alpha", "lang": "python", "notes": "installs on 3.12 to 3.14; 16 unpinned requirements; mixed Windows and Unix commands"},
+    {"repo": "onlabel", "lang": "python", "notes": "no requirements.txt (check pyproject or other files); needs a secret; ships Docker files"},
+    {"repo": "mandate-retry-sequencer", "lang": "python", "notes": "no requirements.txt (check pyproject or other files); needs a secret"},
+    {"repo": "sensor-dashboard", "lang": "node", "notes": "two setup commands in README"},
+    {"repo": "EPI-Graph", "lang": "node", "notes": "has requirements.txt and a notebook too; five setup commands"},
+    {"repo": "got-quiz-app", "lang": "node", "notes": "README has no setup commands"},
+    {"repo": "code-Tracker", "lang": "node", "notes": "README has no setup commands"}
+  ],
+  "excluded": {
+    "openpath": "team project with a live demo",
+    "Log-pulse": "team hackathon repo",
+    "tieout": "submitted assignment",
+    "fir-tn-capstone": "capstone under review",
+    "notebook repos (chronic-model, security-incident-classification, attendancepredictor, m0viesentiment)": "stretch goal: notebook New Hire",
+    "Maaadhavq.github.io, madharsha-demo, week-1, Ai-job-finder, Maaadhavq": "site, demo, empty or profile repos"
+  }
+}
