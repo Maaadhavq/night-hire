@@ -60,3 +60,15 @@ test("the second new hire plans like the first, and a README left with fewer com
   assert.match(String(stepCheck(0, 0)), /no setup commands/);
   assert.equal(planSteps("# Nothing here", ["README.md"]).steps.length, 0);
 });
+
+test("a stop on the free DAILY quota switches models; a per-minute limit does not", async () => {
+  const { dailyQuotaUsedUp, fixModels, networkHiccup } = await import("../src/fixer.js");
+  assert.equal(dailyQuotaUsedUp("429 RESOURCE_EXHAUSTED: You exceeded your current quota. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.5-flash-lite. Please retry in 14h52m."), true);
+  assert.equal(dailyQuotaUsedUp('{"error":{"status":"RESOURCE_EXHAUSTED","details":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}}'), true);
+  assert.equal(dailyQuotaUsedUp("429 RESOURCE_EXHAUSTED quotaId GenerateRequestsPerMinutePerProjectPerModel-FreeTier limit: 15"), false);
+  assert.equal(dailyQuotaUsedUp("error: tool call failed"), false);
+  assert.deepEqual(fixModels(), ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]);
+  const slow = { exitCode: 124, timedOut: false, durationMs: 900000, lastStep: 1, stderrTail: "", stdoutTail: "Downloading sqlalchemy-2.1.10-cp314-cp314-manylinux2014_x86_64.whl (4.7 MB)\n   ━━━━━━━━━━ 1.1/4.7 MB 28.8 kB/s eta 0:02:05" };
+  assert.equal(networkHiccup("r", slow), true);
+  assert.equal(networkHiccup("r", { ...slow, stdoutTail: "ERROR: No matching distribution found for foo" }), false);
+});

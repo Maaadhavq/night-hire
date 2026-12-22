@@ -9,6 +9,7 @@ import { saveJson, loadJson } from "./state.js";
 import { toShellScript } from "./readme.js";
 import { runInContainer, pickImages, type RunOpts, type RunResult } from "./podman.js";
 import { checkFix } from "./guard.js";
+import { diagnose } from "./diagnose.js";
 import { runTirionFix, type RunTirionFixOptions, type RunTirionFixResult } from "./worker.js";
 import { resultPath, checkpointPath, type CheckResult } from "./runner.js";
 import { planSteps, type EventFn } from "./tools.js";
@@ -86,6 +87,28 @@ export function stepCheck(before: number, after: number): string | null {
   if (after === 0) return `the changed README gives a new hire no setup commands to run (it gave ${before} before).`;
   if (after < before) return `the changed README gives a new hire ${after} setup commands; it gave ${before} before.`;
   return null;
+}
+
+/** Models Tirion fixes with, in order (NIGHT_HIRE_FIX_MODELS overrides). */
+export const fixModels = () =>
+  (process.env.NIGHT_HIRE_FIX_MODELS ?? "gemini-3.5-flash-lite,gemini-3.1-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
+
+/** True when a model stopped on its free DAILY quota (a per-minute limit just waits and isn't this). */
+export function dailyQuotaUsedUp(text: string): boolean {
+  const quota = /RESOURCE_EXHAUSTED|exceeded your current quota|quota exceeded/i.test(text);
+  const daily = /PerDay|per.?day|retry in \d+\s*h|limit:\s*500\b/i.test(text);
+  return quota && daily && !/PerMinute|per.?minute/i.test(text);
+}
+const quotaFile = (nightId: string) => path.join(workDir, "fixes", `quota-${nightId}.json`);
+const modelUsedUp = (nightId: string, model: string) => ((loadJson(quotaFile(nightId), { usedUp: [] }) as any).usedUp as string[]).includes(model);
+function markModelUsedUp(nightId: string, model: string) {
+  const q = loadJson(quotaFile(nightId), { usedUp: [] }) as any;
+  if (!q.usedUp.includes(model)) saveJson(quotaFile(nightId), { usedUp: [...q.usedUp, model] });
+}
+
+/** A failed fresh new hire whose output reads as a network problem (not the fix's fault). */
+export function networkHiccup(repo: string, run: RunResult): boolean {
+  return diagnose({ repo, step: String(run.lastStep), stdoutTail: run.stdoutTail, stderrTail: run.stderrTail, findings: [] }).cause === "network";
 }
 
 /** At most this many Tirion sessions per night, to stay inside the free model quota. */
@@ -171,7 +194,24 @@ export async function tryFix(
         }
       }
       const headBefore = ops.sh(GIT, ["rev-parse", "HEAD"], dir).out.trim();
-      const t = await ops.tirion({ worktreeDir: dir, task: fixTask(owner, r, errTail, feedback, facts), timeoutSec: 1200, model: "gemini-3.5-flash-lite" });
+      // Tirion's model: the first whose free daily quota isn't used up tonight. If a session stops on the daily quota,
+      // that model is marked used up for the night and the same attempt continues on the next one.
+      let t: RunTirionFixResult | undefined;
+      for (const model of fixModels()) {
+        if (modelUsedUp(ctx.nightId, model)) continue;
+        t = await ops.tirion({ worktreeDir: dir, task: fixTask(owner, r, errTail, feedback, facts), timeoutSec: 1200, model });
+        if (t.status !== "succeeded" && dailyQuotaUsedUp(t.stdoutTail)) {
+          markModelUsedUp(ctx.nightId, model);
+          event("FIX", r.repo, null, `${model}'s free quota for today is used up; Tirion continues on the next model`);
+          continue;
+        }
+        break;
+      }
+      if (!t) {
+        event("FIX", r.repo, null, `every model's free quota for today is used up; ${fp} waits for the 1:30 PM IST reset`);
+        save({ status: "needs-you", reason: "model quota used up" });
+        return;
+      }
       sessionId = t.sessionId;
       const said = t.stdoutTail.replace(/(AQ\.|AIza|github_pat_|ghp_)[\w.-]+/g, "[key]");
       save({ sessionId, tirionStatus: t.status, attempt, tirionTail: said.slice(-800) });
@@ -235,8 +275,18 @@ export async function tryFix(
       fs.cpSync(dir, verifyDir, { recursive: true });
       fs.rmSync(path.join(verifyDir, ".git"), { recursive: true, force: true });
       const tag = image.split(":").pop()!.replace("-slim", "");
-      const run = await ops.run({ image, runId: `verify-${fp}-${attempt}-${tag}`, repoDir: verifyDir, script, timeoutSec: 1200 });
-      const ok = run.exitCode === 0 && !run.timedOut;
+      let run = await ops.run({ image, runId: `verify-${fp}-${attempt}-${tag}`, repoDir: verifyDir, script, timeoutSec: 1200 });
+      let ok = run.exitCode === 0 && !run.timedOut;
+      if (!ok && networkHiccup(r.repo, run)) {
+        // Not the fix's fault: the connection dropped or crawled. One more fresh new hire after a minute.
+        event("VERIFY", r.repo, null, `second new hire on ${image.split("/").pop()} hit a network hiccup; trying once more in a minute`);
+        await ops.sleep(60_000);
+        fs.rmSync(verifyDir, { recursive: true, force: true });
+        fs.cpSync(dir, verifyDir, { recursive: true });
+        fs.rmSync(path.join(verifyDir, ".git"), { recursive: true, force: true });
+        run = await ops.run({ image, runId: `verify-${fp}-${attempt}-${tag}-retry`, repoDir: verifyDir, script, timeoutSec: 1200 });
+        ok = run.exitCode === 0 && !run.timedOut;
+      }
       event("VERIFY", r.repo, null, `second new hire on ${image.split("/").pop()}: ${ok ? "passed" : `still failing at step ${run.lastStep}`} in ${Math.round(run.durationMs / 1000)} s`);
       if (image === r.image) v = run;
       lastRun = run;
@@ -274,7 +324,7 @@ export async function tryFix(
   const subjects = ops.sh(GIT, ["log", "--format=%s", `${baseSha}..HEAD`], dir).out.split("\n").map((x) => x.trim()).filter((x) => x && !x.startsWith("Night Hire:"));
   const title = `Night Hire: ${subjects[0] ?? `make the README setup work on ${r.image.split("/").pop()}`}`.slice(0, 120);
   const body = [
-      `**What a new hire hit:** following the README in a clean \`${r.image.split("/").pop()}\` container, setup stopped at step ${r.failedStep ?? "?"}: ${r.summary ?? r.cause}.`,
+      `**What a new hire hit:** following the README in a clean \`${r.image.split("/").pop()}\` container, setup stopped at step ${r.failedStep ?? "?"}: ${String(r.summary ?? r.cause).replace(/\.+$/, "")}.`,
       "",
       `**What changed:** the smallest fix the Tirion coding agent found (Tirion session \`${sessionId}\`):`,
       "",
