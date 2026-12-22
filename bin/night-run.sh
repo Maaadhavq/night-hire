@@ -27,5 +27,9 @@ for _ in $(seq 1 60); do
   [[ -n "$NIGHT" ]] && [[ -f "$RUNS/$NIGHT/night-shift.log" ]] && break
   sleep 2
 done
-# Ends by itself when the night does.
-exec tail --pid="$(pgrep -of 'bin/night-shift.sh')" -n 40 -F "$NH/supervisor.log" "$RUNS/${NIGHT:-unknown}/night-shift.log"
+tail -n 40 -F "$NH/supervisor.log" "$RUNS/${NIGHT:-unknown}/night-shift.log" &
+VIEW=$!
+trap 'kill "$VIEW" 2>/dev/null' EXIT
+# Stays (and keeps WSL up) for exactly as long as the night runs.
+while pgrep -f "bin/night-shift.sh" >/dev/null; do sleep 5; done
+sleep 2
