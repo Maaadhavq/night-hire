@@ -1,0 +1,32 @@
+Night Hire · Wed 23 Dec · worked 02:04 to 03:02 IST (58 min), still running; never interrupted
+
+Last night a new hire tried to set up 15 of your repos using only their READMEs, each time in a brand-new container.
+
+**Can a stranger run it today?   7 yes · 4 fixed tonight · 4 need you**
+
+### Needs you (4)
+1. code-Tracker: The project has no README, so a newcomer has to guess how to run it (Node 22); Tirion hasn't had its turn: the free model quota was used up at the time.
+2. got-quiz-app: The README never says how to install or run the project (Node 22); Tirion hasn't had its turn: the free model quota was used up at the time.
+3. mandate-retry-sequencer: Setup needs the system library `libgomp.so.1`, which a clean machine doesn't have (Python 3.12, Python 3.13, Python 3.14); Tirion hasn't had its turn: the free model quota was used up at the time.
+4. PAD-peripheral-artery-disease-detection: Setup needs the system library `libgomp.so.1`, which a clean machine doesn't have (Python 3.12, Python 3.13, Python 3.14); Tirion hasn't had its turn: the free model quota was used up at the time.
+
+### Fixed tonight (4)
+Each pull request passed a second new hire in a brand-new container. None is merged: they wait for you.
+- beacon: Night Hire: raise pydantic from 2.10.4 to 2.12.0, change pandas to `pandas>=2.0.0,<3.0.0`, change numpy to `numpy>=2.1.0 on Python 3.12, Python 3.13, Python 3.14: https://github.com/Maaadhavq/beacon/pull/1 (SonarQube gate passed)
+- employee-management-api: Night Hire: raise pydantic from 2.10.4 to 2.12.0, raise pydantic from 2.10.4 to 2.12.0, add psycopg[binary]>=3.0.0 on Python 3.12, Python 3.13, Python 3.14: https://github.com/Maaadhavq/employee-management-api/pull/1 (SonarQube gate passed)
+- inventory-management-api: Night Hire: raise psycopg2-binary from 2.9.10 to 2.9.11, raise pydantic from 2.10.4 to 2.12.0 on Python 3.14: https://github.com/Maaadhavq/inventory-management-api/pull/1 (SonarQube gate passed)
+- sensor-data-pipeline: Night Hire: raise pydantic from 2.10.4 to 2.12.0, add pydantic-core==2.41.1, add psycopg[binary] on Python 3.12, Python 3.13, Python 3.14: https://github.com/Maaadhavq/sensor-data-pipeline/pull/1 (SonarQube gate passed)
+
+### Works for a stranger (7)
+- csv-to-json-converter (Python 3.12, Python 3.13, Python 3.14)
+- job-finder (Python 3.12, Python 3.13, Python 3.14)
+- linguistic-alpha (Python 3.12, Python 3.13, Python 3.14)
+- onlabel (Python 3.12, Python 3.13, Python 3.14)
+- sales-etl-pipeline (Python 3.12, Python 3.13, Python 3.14)
+- sensor-dashboard (Node 22)
+- student-management-cli (Python 3.12, Python 3.13, Python 3.14)
+
+### What went wrong
+- Nothing went wrong last night.
+
+Numbers: 39 setup attempts · slowest: sensor-data-pipeline, 2 min · Tirion sessions: 8 · Mentor model answers: 0 · pull requests: 4 · cost: $0 (free tiers)
