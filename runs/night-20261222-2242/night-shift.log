@@ -308,3 +308,79 @@
 2026-12-23 00:19:41 IST  STEP      job-finder                1/5         clone: c6f33de
 2026-12-23 00:19:41 IST  STEP      job-finder                2/5         read: README.md (19350 chars)
 2026-12-23 00:19:41 IST  STEP      job-finder                3/5         plan: 1 steps; findings: windows-only,usage-examples-skipped
+2026-12-23 00:21:19 IST  STEP      job-finder                4/5         attempt on python:3.12-slim: passed in 98 s
+2026-12-23 00:21:19 IST  STEP      job-finder                5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 00:21:19 IST  RESULT    job-finder                -           pass on python:3.12-slim
+2026-12-23 00:21:19 IST  WAIT      -                         -           round 3 done (3 checks this round, 46 since this process started); watching 16 repos for new commits; next look at 00:31 IST
+2026-12-23 00:32:32 IST  WAIT      -                         -           round 4 done (0 checks this round, 46 since this process started); watching 16 repos for new commits; next look at 00:42 IST
+2026-12-23 00:33:51 IST  CHAOS     -                         -           planned kill -9 #1 at 00:33:48 IST (process group 26010; last step before the kill: round 4 done (0 checks this round, 46 since this process started); watching 16 repos for new commits; next look at 00:42 IST)
+2026-12-23 00:33:51 IST  RESTART   -                         -           shift process ended (exit 137); supervisor restarts it in 10 s
+2026-12-23 00:34:03 IST  RESTART   -                         -           picked up night-20261222-2242: 16 repos, mode fix, ends 05:12 IST, models google:gemma-4-31b-it -> ollama:qwen3-8b-16k
+2026-12-23 00:34:25 IST  WAIT      -                         -           round 4 done (0 checks this round, 0 since this process started); watching 16 repos for new commits; next look at 00:43 IST
+2026-12-23 00:43:50 IST  RECHECK   employee-management-api   -           last checked 121 min ago on 3.14: checking again (base images and package indexes change overnight)
+2026-12-23 00:43:52 IST  STEP      employee-management-api   1/5         clone: b3accbc
+2026-12-23 00:43:52 IST  STEP      employee-management-api   2/5         read: README.md (4869 chars)
+2026-12-23 00:43:52 IST  STEP      employee-management-api   3/5         plan: 2 steps
+2026-12-23 00:44:03 IST  STEP      employee-management-api   4/5         attempt on python:3.14-slim: failed at step 1 (exit 1) in 10 s
+2026-12-23 00:44:03 IST  STEP      employee-management-api   5/5         diagnose: no-wheel-for-python (code)
+2026-12-23 00:44:03 IST  RESULT    employee-management-api   -           fail: no-wheel-for-python on python:3.14-slim
+2026-12-23 00:44:03 IST  SKIP      employee-management-api   -           fix 645ae5943422 already open as PR #1
+2026-12-23 00:44:07 IST  RECHECK   inventory-management-api  -           last checked 121 min ago on 3.14: checking again (base images and package indexes change overnight)
+2026-12-23 00:44:08 IST  STEP      inventory-management-api  1/5         clone: e80f741
+2026-12-23 00:44:08 IST  STEP      inventory-management-api  2/5         read: README.md (1081 chars)
+2026-12-23 00:44:08 IST  STEP      inventory-management-api  3/5         plan: 1 steps; findings: no-setup-steps
+2026-12-23 00:44:13 IST  STEP      inventory-management-api  4/5         attempt on python:3.14-slim: failed at step 1 (exit 1) in 5 s
+2026-12-23 00:44:13 IST  STEP      inventory-management-api  5/5         diagnose: no-wheel-for-python (code)
+2026-12-23 00:44:13 IST  RESULT    inventory-management-api  -           fail: no-wheel-for-python on python:3.14-slim
+2026-12-23 00:44:13 IST  SKIP      inventory-management-api  -           fix 290ee049b7ce already open as PR #1
+2026-12-23 00:44:14 IST  RECHECK   sensor-data-pipeline      -           last checked 121 min ago on 3.14: checking again (base images and package indexes change overnight)
+2026-12-23 00:44:16 IST  STEP      sensor-data-pipeline      1/5         clone: d07700e
+2026-12-23 00:44:16 IST  STEP      sensor-data-pipeline      2/5         read: README.md (5194 chars)
+2026-12-23 00:44:16 IST  STEP      sensor-data-pipeline      3/5         plan: 5 steps; findings: windows-only,docker-step-skipped,usage-examples-skipped
+2026-12-23 00:44:24 IST  STEP      sensor-data-pipeline      4/5         attempt on python:3.14-slim: failed at step 2 (exit 1) in 8 s
+2026-12-23 00:44:24 IST  STEP      sensor-data-pipeline      5/5         diagnose: no-wheel-for-python (code)
+2026-12-23 00:44:24 IST  RESULT    sensor-data-pipeline      -           fail: no-wheel-for-python on python:3.14-slim
+2026-12-23 00:44:24 IST  SKIP      sensor-data-pipeline      -           fix 188aa121ecec already handed to you
+2026-12-23 00:44:30 IST  RECHECK   job-finder                -           new commit f0c091f on the default branch (last checked c6f33de): checking again on 3.14
+2026-12-23 00:44:32 IST  STEP      job-finder                1/5         clone: f0c091f
+2026-12-23 00:44:32 IST  STEP      job-finder                2/5         read: README.md (19584 chars)
+2026-12-23 00:44:32 IST  STEP      job-finder                3/5         plan: 1 steps; findings: windows-only,usage-examples-skipped
+2026-12-23 00:46:14 IST  STEP      job-finder                4/5         attempt on python:3.14-slim: passed in 102 s
+2026-12-23 00:46:14 IST  STEP      job-finder                5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 00:46:14 IST  RESULT    job-finder                -           pass on python:3.14-slim
+2026-12-23 00:46:23 IST  RECHECK   job-finder                -           new commit f0c091f on the default branch (last checked c6f33de): checking again on 3.13
+2026-12-23 00:46:28 IST  STEP      job-finder                1/5         clone: d538162
+2026-12-23 00:46:28 IST  STEP      job-finder                2/5         read: README.md (19584 chars)
+2026-12-23 00:46:28 IST  STEP      job-finder                3/5         plan: 1 steps; findings: windows-only,usage-examples-skipped
+2026-12-23 00:48:07 IST  STEP      job-finder                4/5         attempt on python:3.13-slim: passed in 99 s
+2026-12-23 00:48:07 IST  STEP      job-finder                5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 00:48:07 IST  RESULT    job-finder                -           pass on python:3.13-slim
+2026-12-23 00:48:07 IST  RECHECK   job-finder                -           new commit f0c091f on the default branch (last checked c6f33de): checking again on 3.12
+2026-12-23 00:48:09 IST  STEP      job-finder                1/5         clone: d538162
+2026-12-23 00:48:09 IST  STEP      job-finder                2/5         read: README.md (19584 chars)
+2026-12-23 00:48:09 IST  STEP      job-finder                3/5         plan: 1 steps; findings: windows-only,usage-examples-skipped
+2026-12-23 00:49:51 IST  STEP      job-finder                4/5         attempt on python:3.12-slim: passed in 102 s
+2026-12-23 00:49:51 IST  STEP      job-finder                5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 00:49:51 IST  RESULT    job-finder                -           pass on python:3.12-slim
+2026-12-23 00:49:51 IST  WAIT      -                         -           round 5 done (6 checks this round, 6 since this process started); watching 16 repos for new commits; next look at 00:49 IST
+2026-12-23 00:50:00 IST  RECHECK   beacon                    -           last checked 121 min ago on 3.14: checking again (base images and package indexes change overnight)
+2026-12-23 00:50:02 IST  STEP      beacon                    1/5         clone: da0cc13
+2026-12-23 00:50:02 IST  STEP      beacon                    2/5         read: README.md (13387 chars)
+2026-12-23 00:50:02 IST  STEP      beacon                    3/5         plan: 5 steps; findings: windows-only,docker-step-skipped,usage-examples-skipped
+2026-12-23 00:50:08 IST  STEP      beacon                    4/5         attempt on python:3.14-slim: failed at step 3 (exit 1) in 7 s
+2026-12-23 00:50:08 IST  STEP      beacon                    5/5         diagnose: no-wheel-for-python (code)
+2026-12-23 00:50:08 IST  RESULT    beacon                    -           fail: no-wheel-for-python on python:3.14-slim
+2026-12-23 00:50:08 IST  SKIP      beacon                    -           fix 8ec43b44c1a6 already handed to you
+2026-12-23 00:50:13 IST  RECHECK   job-finder                -           new commit d538162 on the default branch (last checked f0c091f): checking again on 3.14
+2026-12-23 00:50:15 IST  STEP      job-finder                1/5         clone: d538162
+2026-12-23 00:50:15 IST  STEP      job-finder                2/5         read: README.md (19584 chars)
+2026-12-23 00:50:15 IST  STEP      job-finder                3/5         plan: 1 steps; findings: windows-only,usage-examples-skipped
+2026-12-23 00:51:56 IST  STEP      job-finder                4/5         attempt on python:3.14-slim: passed in 101 s
+2026-12-23 00:51:56 IST  STEP      job-finder                5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 00:51:56 IST  RESULT    job-finder                -           pass on python:3.14-slim
+2026-12-23 00:52:05 IST  WAIT      -                         -           round 6 done (2 checks this round, 8 since this process started); watching 16 repos for new commits; next look at 00:52 IST
+2026-12-23 00:52:12 IST  RECHECK   sales-etl-pipeline        -           last checked 121 min ago on 3.14: checking again (base images and package indexes change overnight)
+2026-12-23 00:52:14 IST  STEP      sales-etl-pipeline        1/5         clone: ff3eee3
+2026-12-23 00:52:14 IST  STEP      sales-etl-pipeline        2/5         read: README.md (4190 chars)
+2026-12-23 00:52:14 IST  STEP      sales-etl-pipeline        3/5         plan: 5 steps
+2026-12-23 00:52:15 IST  STEP      sales-etl-pipeline        4/5         attempt on python:3.14-slim: failed at step 1 (exit 127) in 1 s
