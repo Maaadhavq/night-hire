@@ -337,3 +337,285 @@
 2026-12-23 04:11:20 IST  RESULT    sensor-data-pipeline      -           fail: no-wheel-for-python on python:3.14-slim
 2026-12-23 04:11:20 IST  SKIP      sensor-data-pipeline      -           fix 188aa121ecec already open as PR #1
 2026-12-23 04:11:30 IST  WAIT      -                         -           round 11 done (1 checks this round, 3 since this process started); watching 15 repos for new commits; next look at 04:15 IST
+2026-12-23 04:16:17 IST  RECHECK   beacon                    -           last checked 120 min ago on 3.14: checking again (base images and package indexes change overnight)
+2026-12-23 04:16:18 IST  STEP      beacon                    1/5         clone: da0cc13
+2026-12-23 04:16:18 IST  STEP      beacon                    2/5         read: README.md (13387 chars)
+2026-12-23 04:16:18 IST  STEP      beacon                    3/5         plan: 6 steps; findings: windows-only,docker-step-skipped
+2026-12-23 04:16:23 IST  STEP      beacon                    4/5         attempt on python:3.14-slim: failed at step 3 (exit 1) in 5 s
+2026-12-23 04:16:23 IST  STEP      beacon                    5/5         diagnose: no-wheel-for-python (code)
+2026-12-23 04:16:23 IST  RESULT    beacon                    -           fail: no-wheel-for-python on python:3.14-slim
+2026-12-23 04:16:23 IST  SKIP      beacon                    -           fix 8ec43b44c1a6 already open as PR #1
+2026-12-23 04:16:29 IST  WAIT      -                         -           round 12 done (1 checks this round, 4 since this process started); watching 15 repos for new commits; next look at 04:22 IST
+2026-12-23 04:23:26 IST  RECHECK   sales-etl-pipeline        -           last checked 120 min ago on 3.14: checking again (base images and package indexes change overnight)
+2026-12-23 04:23:27 IST  STEP      sales-etl-pipeline        1/5         clone: ff3eee3
+2026-12-23 04:23:27 IST  STEP      sales-etl-pipeline        2/5         read: README.md (4190 chars)
+2026-12-23 04:23:27 IST  STEP      sales-etl-pipeline        3/5         plan: 5 steps; findings: windows-only
+2026-12-23 04:23:45 IST  STEP      sales-etl-pipeline        4/5         attempt on python:3.14-slim: passed in 18 s
+2026-12-23 04:23:45 IST  STEP      sales-etl-pipeline        5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:23:45 IST  RESULT    sales-etl-pipeline        -           pass on python:3.14-slim
+2026-12-23 04:23:46 IST  RECHECK   student-management-cli    -           last checked 121 min ago on 3.14: checking again (base images and package indexes change overnight)
+2026-12-23 04:23:47 IST  STEP      student-management-cli    1/5         clone: cbed8a7
+2026-12-23 04:23:47 IST  STEP      student-management-cli    2/5         read: README.md (427 chars)
+2026-12-23 04:23:47 IST  STEP      student-management-cli    3/5         plan: 1 steps
+2026-12-23 04:23:49 IST  STEP      student-management-cli    4/5         attempt on python:3.14-slim: passed (the app started and waited for keyboard input) in 2 s
+2026-12-23 04:23:49 IST  STEP      student-management-cli    5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:23:49 IST  RESULT    student-management-cli    -           pass on python:3.14-slim
+2026-12-23 04:23:49 IST  RECHECK   csv-to-json-converter     -           last checked 121 min ago on 3.14: checking again (base images and package indexes change overnight)
+2026-12-23 04:23:50 IST  STEP      csv-to-json-converter     1/5         clone: 56d5510
+2026-12-23 04:23:50 IST  STEP      csv-to-json-converter     2/5         read: README.md (409 chars)
+2026-12-23 04:23:50 IST  STEP      csv-to-json-converter     3/5         plan: 1 steps; findings: usage-examples-skipped
+2026-12-23 04:23:53 IST  STEP      csv-to-json-converter     4/5         attempt on python:3.14-slim: passed in 3 s
+2026-12-23 04:23:53 IST  STEP      csv-to-json-converter     5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:23:53 IST  RESULT    csv-to-json-converter     -           pass on python:3.14-slim
+2026-12-23 04:23:53 IST  RECHECK   job-finder                -           last checked 120 min ago on 3.14: checking again (base images and package indexes change overnight)
+2026-12-23 04:23:54 IST  STEP      job-finder                1/5         clone: 86aa222
+2026-12-23 04:23:54 IST  STEP      job-finder                2/5         read: README.md (19860 chars)
+2026-12-23 04:23:54 IST  STEP      job-finder                3/5         plan: 1 steps; findings: windows-only,usage-examples-skipped
+2026-12-23 04:24:10 IST  STEP      job-finder                4/5         attempt on python:3.14-slim: passed, the app answered on port 8501 in 15 s
+2026-12-23 04:24:10 IST  STEP      job-finder                5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:24:10 IST  RESULT    job-finder                -           pass on python:3.14-slim
+2026-12-23 04:24:11 IST  RECHECK   PAD-peripheral-artery-disease-detection  -           last checked 120 min ago on 3.14: checking again (base images and package indexes change overnight)
+2026-12-23 04:24:12 IST  STEP      PAD-peripheral-artery-disease-detection  1/5         clone: e19d851
+2026-12-23 04:24:12 IST  STEP      PAD-peripheral-artery-disease-detection  2/5         read: README.md (20782 chars)
+2026-12-23 04:24:12 IST  STEP      PAD-peripheral-artery-disease-detection  3/5         plan: 5 steps; findings: local-model-step-skipped,usage-examples-skipped
+2026-12-23 04:24:28 IST  STEP      PAD-peripheral-artery-disease-detection  4/5         attempt on python:3.14-slim: failed at step 2 (exit 4) in 17 s
+2026-12-23 04:24:28 IST  STEP      PAD-peripheral-artery-disease-detection  5/5         diagnose: missing-system-library (doc)
+2026-12-23 04:24:28 IST  RESULT    PAD-peripheral-artery-disease-detection  -           fail: missing-system-library on python:3.14-slim
+2026-12-23 04:24:30 IST  FIX       PAD-peripheral-artery-disease-detection  -           looked up for Tirion: `libgomp.so.1` is in the Debian and Ubuntu package `libgomp1`
+2026-12-23 04:24:30 IST  FIX       PAD-peripheral-artery-disease-detection  -           Tirion is fixing d9cac499ff32: Setup needs the system library `libgomp.so.1`, which a clean machine doesn't have.
+2026-12-23 04:24:46 IST  FIX       PAD-peripheral-artery-disease-detection  -           gemini-3.5-flash-lite's free quota for today is used up; Tirion continues on the next model
+2026-12-23 04:25:22 IST  VERIFY    PAD-peripheral-artery-disease-detection  -           second new hire on python:3.14-slim: failed at step 4 (exit 2) in 23 s
+2026-12-23 04:25:22 IST  FIX       PAD-peripheral-artery-disease-detection  -           Tirion gets another try at d9cac499ff32, with what the last new hire hit
+2026-12-23 04:25:28 IST  FIX       PAD-peripheral-artery-disease-detection  -           gemini-3.1-flash-lite's free quota for today is used up; Tirion continues on the next model
+2026-12-23 04:26:35 IST  FIX       PAD-peripheral-artery-disease-detection  -           gemini-3-flash-preview's free quota for today is used up; Tirion continues on the next model
+2026-12-23 04:26:35 IST  FIX       PAD-peripheral-artery-disease-detection  -           no free model can take d9cac499ff32 right now; it is tried again with this repo's next check
+2026-12-23 04:26:36 IST  RECHECK   linguistic-alpha          -           last checked 121 min ago on 3.14: checking again (base images and package indexes change overnight)
+2026-12-23 04:26:37 IST  STEP      linguistic-alpha          1/5         clone: 7511c67
+2026-12-23 04:26:37 IST  STEP      linguistic-alpha          2/5         read: README.md (2456 chars)
+2026-12-23 04:26:37 IST  STEP      linguistic-alpha          3/5         plan: 4 steps; findings: needs-secret
+2026-12-23 04:27:15 IST  STEP      linguistic-alpha          4/5         attempt on python:3.14-slim: passed, the app answered on port 8501 in 38 s
+2026-12-23 04:27:15 IST  STEP      linguistic-alpha          5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:27:15 IST  RESULT    linguistic-alpha          -           pass on python:3.14-slim
+2026-12-23 04:27:16 IST  RECHECK   onlabel                   -           last checked 122 min ago on 3.14: checking again (base images and package indexes change overnight)
+2026-12-23 04:27:18 IST  STEP      onlabel                   1/5         clone: 3188b75
+2026-12-23 04:27:18 IST  STEP      onlabel                   2/5         read: README.md (13921 chars)
+2026-12-23 04:27:18 IST  STEP      onlabel                   3/5         plan: 6 steps, after pip install -q uv; findings: other-language-step-skipped,docker-step-skipped,usage-examples-skipped
+2026-12-23 04:27:30 IST  STEP      onlabel                   4/5         attempt on python:3.14-slim: passed, the app answered on port 8060 in 12 s
+2026-12-23 04:27:30 IST  STEP      onlabel                   5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:27:30 IST  RESULT    onlabel                   -           pass on python:3.14-slim
+2026-12-23 04:27:31 IST  RECHECK   mandate-retry-sequencer   -           last checked 122 min ago on 3.14: checking again (base images and package indexes change overnight)
+2026-12-23 04:27:32 IST  STEP      mandate-retry-sequencer   1/5         clone: 9b830cc
+2026-12-23 04:27:32 IST  STEP      mandate-retry-sequencer   2/5         read: README.md (9798 chars)
+2026-12-23 04:27:32 IST  STEP      mandate-retry-sequencer   3/5         plan: 5 steps, after pip install -q uv; findings: windows-only,other-language-step-skipped,usage-examples-skipped
+2026-12-23 04:27:53 IST  STEP      mandate-retry-sequencer   4/5         attempt on python:3.14-slim: failed at step 5 (exit 1) in 21 s
+2026-12-23 04:27:53 IST  STEP      mandate-retry-sequencer   5/5         diagnose: missing-system-library (doc)
+2026-12-23 04:27:53 IST  RESULT    mandate-retry-sequencer   -           fail: missing-system-library on python:3.14-slim
+2026-12-23 04:27:55 IST  FIX       mandate-retry-sequencer   -           looked up for Tirion: `libgomp.so.1` is in the Debian and Ubuntu package `libgomp1`
+2026-12-23 04:27:55 IST  FIX       mandate-retry-sequencer   -           no free model can take e85d98d56a4f right now; it is tried again with this repo's next check
+2026-12-23 04:27:55 IST  RECHECK   sensor-dashboard          -           last checked 122 min ago on 22: checking again (base images and package indexes change overnight)
+2026-12-23 04:27:56 IST  STEP      sensor-dashboard          1/5         clone: 5151bf4
+2026-12-23 04:27:56 IST  STEP      sensor-dashboard          2/5         read: README.md (1261 chars)
+2026-12-23 04:27:56 IST  STEP      sensor-dashboard          3/5         plan: 2 steps
+2026-12-23 04:28:06 IST  STEP      sensor-dashboard          4/5         attempt on node:22-slim: passed, the app answered on port 3000 in 10 s
+2026-12-23 04:28:06 IST  STEP      sensor-dashboard          5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:28:06 IST  RESULT    sensor-dashboard          -           pass on node:22-slim
+2026-12-23 04:28:07 IST  RECHECK   got-quiz-app              -           last checked 122 min ago on 22: checking again (base images and package indexes change overnight)
+2026-12-23 04:28:08 IST  STEP      got-quiz-app              1/5         clone: f2f12c1
+2026-12-23 04:28:08 IST  STEP      got-quiz-app              2/5         read: README.md (1193 chars)
+2026-12-23 04:28:08 IST  STEP      got-quiz-app              3/5         plan: 0 steps; findings: no-setup-steps
+2026-12-23 04:28:08 IST  STEP      got-quiz-app              4/5         attempt: nothing to run, the README gives no commands
+2026-12-23 04:28:08 IST  STEP      got-quiz-app              5/5         diagnose: no-setup-steps (doc)
+2026-12-23 04:28:08 IST  RESULT    got-quiz-app              -           fail: no-setup-steps on node:22-slim
+2026-12-23 04:28:09 IST  FIX       got-quiz-app              -           no free model can take 2e482903541c right now; it is tried again with this repo's next check
+2026-12-23 04:28:12 IST  RECHECK   code-Tracker              -           last checked 122 min ago on 22: checking again (base images and package indexes change overnight)
+2026-12-23 04:28:14 IST  STEP      code-Tracker              1/5         clone: 77582bd
+2026-12-23 04:28:14 IST  STEP      code-Tracker              2/5         read: no README (0 chars)
+2026-12-23 04:28:14 IST  STEP      code-Tracker              3/5         plan: 1 steps; findings: no-setup-steps
+2026-12-23 04:28:15 IST  STEP      code-Tracker              4/5         attempt on node:22-slim: passed in 1 s
+2026-12-23 04:28:15 IST  STEP      code-Tracker              5/5         diagnose: no-setup-steps (doc)
+2026-12-23 04:28:15 IST  RESULT    code-Tracker              -           fail: no-setup-steps on node:22-slim
+2026-12-23 04:28:18 IST  FIX       code-Tracker              -           no free model can take 86a05e8a2927 right now; it is tried again with this repo's next check
+2026-12-23 04:28:18 IST  RECHECK   employee-management-api   -           last checked 120 min ago on 3.13: checking again (base images and package indexes change overnight)
+2026-12-23 04:28:19 IST  STEP      employee-management-api   1/5         clone: b3accbc
+2026-12-23 04:28:19 IST  STEP      employee-management-api   2/5         read: README.md (4869 chars); it asks for PostgreSQL (database employee_db)
+2026-12-23 04:28:19 IST  STEP      employee-management-api   3/5         plan: 3 steps
+2026-12-23 04:30:09 IST  STEP      employee-management-api   4/5         attempt on python:3.13-slim: failed at step 3 (exit 97) (with an empty PostgreSQL) in 107 s
+2026-12-23 04:30:09 IST  STEP      employee-management-api   5/5         diagnose: module-not-found (code)
+2026-12-23 04:30:09 IST  RESULT    employee-management-api   -           fail: module-not-found on python:3.13-slim
+2026-12-23 04:30:09 IST  SKIP      employee-management-api   -           fix 92382105a468 already open as PR #1
+2026-12-23 04:30:09 IST  RECHECK   inventory-management-api  -           last checked 122 min ago on 3.13: checking again (base images and package indexes change overnight)
+2026-12-23 04:30:09 IST  STEP      inventory-management-api  1/5         clone: e80f741
+2026-12-23 04:30:09 IST  STEP      inventory-management-api  2/5         read: README.md (1081 chars); it asks for PostgreSQL (database employee_db)
+2026-12-23 04:30:09 IST  STEP      inventory-management-api  3/5         plan: 3 steps
+2026-12-23 04:30:19 IST  STEP      inventory-management-api  4/5         attempt on python:3.13-slim: passed, the app answered on port 8000 (with an empty PostgreSQL) in 6 s
+2026-12-23 04:30:19 IST  STEP      inventory-management-api  5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:30:19 IST  RESULT    inventory-management-api  -           pass on python:3.13-slim
+2026-12-23 04:30:19 IST  RECHECK   sensor-data-pipeline      -           last checked 120 min ago on 3.13: checking again (base images and package indexes change overnight)
+2026-12-23 04:30:19 IST  STEP      sensor-data-pipeline      1/5         clone: d07700e
+2026-12-23 04:30:19 IST  STEP      sensor-data-pipeline      2/5         read: README.md (5194 chars); it asks for PostgreSQL (database sensor_db)
+2026-12-23 04:30:19 IST  STEP      sensor-data-pipeline      3/5         plan: 5 steps; findings: windows-only,docker-step-skipped,usage-examples-skipped
+2026-12-23 04:32:13 IST  STEP      sensor-data-pipeline      4/5         attempt on python:3.13-slim: failed at step 4 (exit 97) (with an empty PostgreSQL) in 111 s
+2026-12-23 04:32:13 IST  STEP      sensor-data-pipeline      5/5         diagnose: module-not-found (code)
+2026-12-23 04:32:13 IST  RESULT    sensor-data-pipeline      -           fail: module-not-found on python:3.13-slim
+2026-12-23 04:32:13 IST  SKIP      sensor-data-pipeline      -           fix a493b0e971b7 already open as PR #1
+2026-12-23 04:32:13 IST  RECHECK   beacon                    -           last checked 121 min ago on 3.13: checking again (base images and package indexes change overnight)
+2026-12-23 04:32:16 IST  STEP      beacon                    1/5         clone: da0cc13
+2026-12-23 04:32:16 IST  STEP      beacon                    2/5         read: README.md (13387 chars)
+2026-12-23 04:32:16 IST  STEP      beacon                    3/5         plan: 6 steps; findings: windows-only,docker-step-skipped
+2026-12-23 04:32:43 IST  STEP      beacon                    4/5         attempt on python:3.13-slim: failed at step 4 (exit 1) in 27 s
+2026-12-23 04:32:43 IST  STEP      beacon                    5/5         diagnose: tests-fail (code)
+2026-12-23 04:32:43 IST  RESULT    beacon                    -           fail: tests-fail on python:3.13-slim
+2026-12-23 04:32:43 IST  SKIP      beacon                    -           fix 78af0f406eb9 already open as PR #1
+2026-12-23 04:32:43 IST  RECHECK   sales-etl-pipeline        -           last checked 122 min ago on 3.13: checking again (base images and package indexes change overnight)
+2026-12-23 04:32:44 IST  STEP      sales-etl-pipeline        1/5         clone: ff3eee3
+2026-12-23 04:32:44 IST  STEP      sales-etl-pipeline        2/5         read: README.md (4190 chars)
+2026-12-23 04:32:45 IST  STEP      sales-etl-pipeline        3/5         plan: 5 steps; findings: windows-only
+2026-12-23 04:33:01 IST  STEP      sales-etl-pipeline        4/5         attempt on python:3.13-slim: passed in 16 s
+2026-12-23 04:33:01 IST  STEP      sales-etl-pipeline        5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:33:01 IST  RESULT    sales-etl-pipeline        -           pass on python:3.13-slim
+2026-12-23 04:33:01 IST  RECHECK   student-management-cli    -           last checked 122 min ago on 3.13: checking again (base images and package indexes change overnight)
+2026-12-23 04:33:02 IST  STEP      student-management-cli    1/5         clone: cbed8a7
+2026-12-23 04:33:02 IST  STEP      student-management-cli    2/5         read: README.md (427 chars)
+2026-12-23 04:33:02 IST  STEP      student-management-cli    3/5         plan: 1 steps
+2026-12-23 04:33:03 IST  STEP      student-management-cli    4/5         attempt on python:3.13-slim: passed (the app started and waited for keyboard input) in 2 s
+2026-12-23 04:33:03 IST  STEP      student-management-cli    5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:33:03 IST  RESULT    student-management-cli    -           pass on python:3.13-slim
+2026-12-23 04:33:03 IST  RECHECK   csv-to-json-converter     -           last checked 122 min ago on 3.13: checking again (base images and package indexes change overnight)
+2026-12-23 04:33:04 IST  STEP      csv-to-json-converter     1/5         clone: 56d5510
+2026-12-23 04:33:04 IST  STEP      csv-to-json-converter     2/5         read: README.md (409 chars)
+2026-12-23 04:33:04 IST  STEP      csv-to-json-converter     3/5         plan: 1 steps; findings: usage-examples-skipped
+2026-12-23 04:33:07 IST  STEP      csv-to-json-converter     4/5         attempt on python:3.13-slim: passed in 3 s
+2026-12-23 04:33:07 IST  STEP      csv-to-json-converter     5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:33:07 IST  RESULT    csv-to-json-converter     -           pass on python:3.13-slim
+2026-12-23 04:33:07 IST  RECHECK   job-finder                -           last checked 122 min ago on 3.13: checking again (base images and package indexes change overnight)
+2026-12-23 04:33:08 IST  STEP      job-finder                1/5         clone: 86aa222
+2026-12-23 04:33:08 IST  STEP      job-finder                2/5         read: README.md (19860 chars)
+2026-12-23 04:33:08 IST  STEP      job-finder                3/5         plan: 1 steps; findings: windows-only,usage-examples-skipped
+2026-12-23 04:33:21 IST  STEP      job-finder                4/5         attempt on python:3.13-slim: passed, the app answered on port 8501 in 13 s
+2026-12-23 04:33:21 IST  STEP      job-finder                5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:33:21 IST  RESULT    job-finder                -           pass on python:3.13-slim
+2026-12-23 04:33:21 IST  RECHECK   PAD-peripheral-artery-disease-detection  -           last checked 121 min ago on 3.13: checking again (base images and package indexes change overnight)
+2026-12-23 04:33:22 IST  STEP      PAD-peripheral-artery-disease-detection  1/5         clone: e19d851
+2026-12-23 04:33:22 IST  STEP      PAD-peripheral-artery-disease-detection  2/5         read: README.md (20782 chars)
+2026-12-23 04:33:22 IST  STEP      PAD-peripheral-artery-disease-detection  3/5         plan: 5 steps; findings: local-model-step-skipped,usage-examples-skipped
+2026-12-23 04:33:40 IST  STEP      PAD-peripheral-artery-disease-detection  4/5         attempt on python:3.13-slim: failed at step 2 (exit 4) in 18 s
+2026-12-23 04:33:40 IST  STEP      PAD-peripheral-artery-disease-detection  5/5         diagnose: missing-system-library (doc)
+2026-12-23 04:33:40 IST  RESULT    PAD-peripheral-artery-disease-detection  -           fail: missing-system-library on python:3.13-slim
+2026-12-23 04:33:42 IST  FIX       PAD-peripheral-artery-disease-detection  -           looked up for Tirion: `libgomp.so.1` is in the Debian and Ubuntu package `libgomp1`
+2026-12-23 04:33:42 IST  FIX       PAD-peripheral-artery-disease-detection  -           no free model can take d9cac499ff32 right now; it is tried again with this repo's next check
+2026-12-23 04:33:42 IST  RECHECK   linguistic-alpha          -           last checked 121 min ago on 3.13: checking again (base images and package indexes change overnight)
+2026-12-23 04:33:43 IST  STEP      linguistic-alpha          1/5         clone: 7511c67
+2026-12-23 04:33:43 IST  STEP      linguistic-alpha          2/5         read: README.md (2456 chars)
+2026-12-23 04:33:43 IST  STEP      linguistic-alpha          3/5         plan: 4 steps; findings: needs-secret
+2026-12-23 04:34:17 IST  STEP      linguistic-alpha          4/5         attempt on python:3.13-slim: passed, the app answered on port 8501 in 34 s
+2026-12-23 04:34:17 IST  STEP      linguistic-alpha          5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:34:17 IST  RESULT    linguistic-alpha          -           pass on python:3.13-slim
+2026-12-23 04:34:17 IST  RECHECK   onlabel                   -           last checked 121 min ago on 3.13: checking again (base images and package indexes change overnight)
+2026-12-23 04:34:18 IST  STEP      onlabel                   1/5         clone: 3188b75
+2026-12-23 04:34:18 IST  STEP      onlabel                   2/5         read: README.md (13921 chars)
+2026-12-23 04:34:18 IST  STEP      onlabel                   3/5         plan: 6 steps, after pip install -q uv; findings: other-language-step-skipped,docker-step-skipped,usage-examples-skipped
+2026-12-23 04:34:30 IST  STEP      onlabel                   4/5         attempt on python:3.13-slim: passed, the app answered on port 8060 in 12 s
+2026-12-23 04:34:30 IST  STEP      onlabel                   5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:34:30 IST  RESULT    onlabel                   -           pass on python:3.13-slim
+2026-12-23 04:34:30 IST  RECHECK   mandate-retry-sequencer   -           last checked 121 min ago on 3.13: checking again (base images and package indexes change overnight)
+2026-12-23 04:34:31 IST  STEP      mandate-retry-sequencer   1/5         clone: 9b830cc
+2026-12-23 04:34:31 IST  STEP      mandate-retry-sequencer   2/5         read: README.md (9798 chars)
+2026-12-23 04:34:31 IST  STEP      mandate-retry-sequencer   3/5         plan: 5 steps, after pip install -q uv; findings: windows-only,other-language-step-skipped,usage-examples-skipped
+2026-12-23 04:34:52 IST  STEP      mandate-retry-sequencer   4/5         attempt on python:3.13-slim: failed at step 5 (exit 1) in 21 s
+2026-12-23 04:34:52 IST  STEP      mandate-retry-sequencer   5/5         diagnose: missing-system-library (doc)
+2026-12-23 04:34:52 IST  RESULT    mandate-retry-sequencer   -           fail: missing-system-library on python:3.13-slim
+2026-12-23 04:34:54 IST  FIX       mandate-retry-sequencer   -           looked up for Tirion: `libgomp.so.1` is in the Debian and Ubuntu package `libgomp1`
+2026-12-23 04:34:54 IST  FIX       mandate-retry-sequencer   -           no free model can take e85d98d56a4f right now; it is tried again with this repo's next check
+2026-12-23 04:34:54 IST  WAIT      -                         -           round 13 done (23 checks this round, 27 since this process started); watching 15 repos for new commits; next look at 04:35 IST
+2026-12-23 04:35:32 IST  RECHECK   employee-management-api   -           last checked 120 min ago on 3.12: checking again (base images and package indexes change overnight)
+2026-12-23 04:35:33 IST  STEP      employee-management-api   1/5         clone: b3accbc
+2026-12-23 04:35:33 IST  STEP      employee-management-api   2/5         read: README.md (4869 chars); it asks for PostgreSQL (database employee_db)
+2026-12-23 04:35:33 IST  STEP      employee-management-api   3/5         plan: 3 steps
+2026-12-23 04:37:25 IST  STEP      employee-management-api   4/5         attempt on python:3.12-slim: failed at step 3 (exit 97) (with an empty PostgreSQL) in 108 s
+2026-12-23 04:37:25 IST  STEP      employee-management-api   5/5         diagnose: module-not-found (code)
+2026-12-23 04:37:25 IST  RESULT    employee-management-api   -           fail: module-not-found on python:3.12-slim
+2026-12-23 04:37:25 IST  SKIP      employee-management-api   -           fix 92382105a468 already open as PR #1
+2026-12-23 04:37:25 IST  RECHECK   inventory-management-api  -           last checked 122 min ago on 3.12: checking again (base images and package indexes change overnight)
+2026-12-23 04:37:26 IST  STEP      inventory-management-api  1/5         clone: e80f741
+2026-12-23 04:37:26 IST  STEP      inventory-management-api  2/5         read: README.md (1081 chars); it asks for PostgreSQL (database employee_db)
+2026-12-23 04:37:26 IST  STEP      inventory-management-api  3/5         plan: 3 steps
+2026-12-23 04:37:38 IST  STEP      inventory-management-api  4/5         attempt on python:3.12-slim: passed, the app answered on port 8000 (with an empty PostgreSQL) in 6 s
+2026-12-23 04:37:38 IST  STEP      inventory-management-api  5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:37:38 IST  RESULT    inventory-management-api  -           pass on python:3.12-slim
+2026-12-23 04:37:38 IST  RECHECK   sensor-data-pipeline      -           last checked 120 min ago on 3.12: checking again (base images and package indexes change overnight)
+2026-12-23 04:37:38 IST  STEP      sensor-data-pipeline      1/5         clone: d07700e
+2026-12-23 04:37:38 IST  STEP      sensor-data-pipeline      2/5         read: README.md (5194 chars); it asks for PostgreSQL (database sensor_db)
+2026-12-23 04:37:38 IST  STEP      sensor-data-pipeline      3/5         plan: 5 steps; findings: windows-only,docker-step-skipped,usage-examples-skipped
+2026-12-23 04:39:32 IST  STEP      sensor-data-pipeline      4/5         attempt on python:3.12-slim: failed at step 4 (exit 97) (with an empty PostgreSQL) in 111 s
+2026-12-23 04:39:32 IST  STEP      sensor-data-pipeline      5/5         diagnose: module-not-found (code)
+2026-12-23 04:39:32 IST  RESULT    sensor-data-pipeline      -           fail: module-not-found on python:3.12-slim
+2026-12-23 04:39:32 IST  SKIP      sensor-data-pipeline      -           fix a493b0e971b7 already open as PR #1
+2026-12-23 04:39:32 IST  RECHECK   beacon                    -           last checked 122 min ago on 3.12: checking again (base images and package indexes change overnight)
+2026-12-23 04:39:33 IST  STEP      beacon                    1/5         clone: da0cc13
+2026-12-23 04:39:33 IST  STEP      beacon                    2/5         read: README.md (13387 chars)
+2026-12-23 04:39:33 IST  STEP      beacon                    3/5         plan: 6 steps; findings: windows-only,docker-step-skipped
+2026-12-23 04:40:00 IST  STEP      beacon                    4/5         attempt on python:3.12-slim: failed at step 4 (exit 1) in 27 s
+2026-12-23 04:40:00 IST  STEP      beacon                    5/5         diagnose: tests-fail (code)
+2026-12-23 04:40:00 IST  RESULT    beacon                    -           fail: tests-fail on python:3.12-slim
+2026-12-23 04:40:00 IST  SKIP      beacon                    -           fix 78af0f406eb9 already open as PR #1
+2026-12-23 04:40:00 IST  RECHECK   sales-etl-pipeline        -           last checked 122 min ago on 3.12: checking again (base images and package indexes change overnight)
+2026-12-23 04:40:01 IST  STEP      sales-etl-pipeline        1/5         clone: ff3eee3
+2026-12-23 04:40:01 IST  STEP      sales-etl-pipeline        2/5         read: README.md (4190 chars)
+2026-12-23 04:40:01 IST  STEP      sales-etl-pipeline        3/5         plan: 5 steps; findings: windows-only
+2026-12-23 04:40:15 IST  STEP      sales-etl-pipeline        4/5         attempt on python:3.12-slim: passed in 14 s
+2026-12-23 04:40:15 IST  STEP      sales-etl-pipeline        5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:40:15 IST  RESULT    sales-etl-pipeline        -           pass on python:3.12-slim
+2026-12-23 04:40:15 IST  RECHECK   student-management-cli    -           last checked 122 min ago on 3.12: checking again (base images and package indexes change overnight)
+2026-12-23 04:40:16 IST  STEP      student-management-cli    1/5         clone: cbed8a7
+2026-12-23 04:40:16 IST  STEP      student-management-cli    2/5         read: README.md (427 chars)
+2026-12-23 04:40:16 IST  STEP      student-management-cli    3/5         plan: 1 steps
+2026-12-23 04:40:18 IST  STEP      student-management-cli    4/5         attempt on python:3.12-slim: passed (the app started and waited for keyboard input) in 3 s
+2026-12-23 04:40:18 IST  STEP      student-management-cli    5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:40:18 IST  RESULT    student-management-cli    -           pass on python:3.12-slim
+2026-12-23 04:40:18 IST  RECHECK   csv-to-json-converter     -           last checked 122 min ago on 3.12: checking again (base images and package indexes change overnight)
+2026-12-23 04:40:19 IST  STEP      csv-to-json-converter     1/5         clone: 56d5510
+2026-12-23 04:40:19 IST  STEP      csv-to-json-converter     2/5         read: README.md (409 chars)
+2026-12-23 04:40:19 IST  STEP      csv-to-json-converter     3/5         plan: 1 steps; findings: usage-examples-skipped
+2026-12-23 04:40:25 IST  STEP      csv-to-json-converter     4/5         attempt on python:3.12-slim: passed in 3 s
+2026-12-23 04:40:25 IST  STEP      csv-to-json-converter     5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:40:25 IST  RESULT    csv-to-json-converter     -           pass on python:3.12-slim
+2026-12-23 04:40:25 IST  RECHECK   job-finder                -           last checked 122 min ago on 3.12: checking again (base images and package indexes change overnight)
+2026-12-23 04:40:26 IST  STEP      job-finder                1/5         clone: 86aa222
+2026-12-23 04:40:26 IST  STEP      job-finder                2/5         read: README.md (19860 chars)
+2026-12-23 04:40:26 IST  STEP      job-finder                3/5         plan: 1 steps; findings: windows-only,usage-examples-skipped
+2026-12-23 04:40:39 IST  STEP      job-finder                4/5         attempt on python:3.12-slim: passed, the app answered on port 8501 in 13 s
+2026-12-23 04:40:39 IST  STEP      job-finder                5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:40:39 IST  RESULT    job-finder                -           pass on python:3.12-slim
+2026-12-23 04:40:39 IST  RECHECK   PAD-peripheral-artery-disease-detection  -           last checked 122 min ago on 3.12: checking again (base images and package indexes change overnight)
+2026-12-23 04:40:40 IST  STEP      PAD-peripheral-artery-disease-detection  1/5         clone: e19d851
+2026-12-23 04:40:40 IST  STEP      PAD-peripheral-artery-disease-detection  2/5         read: README.md (20782 chars)
+2026-12-23 04:40:40 IST  STEP      PAD-peripheral-artery-disease-detection  3/5         plan: 5 steps; findings: local-model-step-skipped,usage-examples-skipped
+2026-12-23 04:40:58 IST  STEP      PAD-peripheral-artery-disease-detection  4/5         attempt on python:3.12-slim: failed at step 2 (exit 4) in 18 s
+2026-12-23 04:40:58 IST  STEP      PAD-peripheral-artery-disease-detection  5/5         diagnose: missing-system-library (doc)
+2026-12-23 04:40:58 IST  RESULT    PAD-peripheral-artery-disease-detection  -           fail: missing-system-library on python:3.12-slim
+2026-12-23 04:41:00 IST  FIX       PAD-peripheral-artery-disease-detection  -           looked up for Tirion: `libgomp.so.1` is in the Debian and Ubuntu package `libgomp1`
+2026-12-23 04:41:00 IST  FIX       PAD-peripheral-artery-disease-detection  -           no free model can take d9cac499ff32 right now; it is tried again with this repo's next check
+2026-12-23 04:41:00 IST  RECHECK   linguistic-alpha          -           last checked 121 min ago on 3.12: checking again (base images and package indexes change overnight)
+2026-12-23 04:41:01 IST  STEP      linguistic-alpha          1/5         clone: 7511c67
+2026-12-23 04:41:01 IST  STEP      linguistic-alpha          2/5         read: README.md (2456 chars)
+2026-12-23 04:41:01 IST  STEP      linguistic-alpha          3/5         plan: 4 steps; findings: needs-secret
+2026-12-23 04:41:38 IST  STEP      linguistic-alpha          4/5         attempt on python:3.12-slim: passed, the app answered on port 8501 in 37 s
+2026-12-23 04:41:38 IST  STEP      linguistic-alpha          5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:41:38 IST  RESULT    linguistic-alpha          -           pass on python:3.12-slim
+2026-12-23 04:41:38 IST  RECHECK   onlabel                   -           last checked 121 min ago on 3.12: checking again (base images and package indexes change overnight)
+2026-12-23 04:41:39 IST  STEP      onlabel                   1/5         clone: 3188b75
+2026-12-23 04:41:39 IST  STEP      onlabel                   2/5         read: README.md (13921 chars)
+2026-12-23 04:41:39 IST  STEP      onlabel                   3/5         plan: 6 steps, after pip install -q uv; findings: other-language-step-skipped,docker-step-skipped,usage-examples-skipped
+2026-12-23 04:41:50 IST  STEP      onlabel                   4/5         attempt on python:3.12-slim: passed, the app answered on port 8060 in 11 s
+2026-12-23 04:41:50 IST  STEP      onlabel                   5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 04:41:50 IST  RESULT    onlabel                   -           pass on python:3.12-slim
+2026-12-23 04:41:50 IST  RECHECK   mandate-retry-sequencer   -           last checked 121 min ago on 3.12: checking again (base images and package indexes change overnight)
+2026-12-23 04:41:51 IST  STEP      mandate-retry-sequencer   1/5         clone: 9b830cc
+2026-12-23 04:41:51 IST  STEP      mandate-retry-sequencer   2/5         read: README.md (9798 chars)
+2026-12-23 04:41:51 IST  STEP      mandate-retry-sequencer   3/5         plan: 5 steps, after pip install -q uv; findings: windows-only,other-language-step-skipped,usage-examples-skipped
+2026-12-23 04:42:12 IST  STEP      mandate-retry-sequencer   4/5         attempt on python:3.12-slim: failed at step 5 (exit 1) in 21 s
+2026-12-23 04:42:12 IST  STEP      mandate-retry-sequencer   5/5         diagnose: missing-system-library (doc)
+2026-12-23 04:42:12 IST  RESULT    mandate-retry-sequencer   -           fail: missing-system-library on python:3.12-slim
+2026-12-23 04:42:13 IST  FIX       mandate-retry-sequencer   -           looked up for Tirion: `libgomp.so.1` is in the Debian and Ubuntu package `libgomp1`
+2026-12-23 04:42:13 IST  FIX       mandate-retry-sequencer   -           no free model can take e85d98d56a4f right now; it is tried again with this repo's next check
+2026-12-23 04:42:13 IST  WAIT      -                         -           round 14 done (12 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 04:52 IST
