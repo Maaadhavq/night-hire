@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Night Hire morning report</title>
+<style>
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.5; color: #111; background: #f9f9f9; margin: 0; padding: 20px; }
+.container { max-width: 640px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+.header { font-size: 0.9rem; color: #555; margin-bottom: 16px; border-bottom: 1px solid #eee; padding-bottom: 12px; }
+.summary { font-size: 1.1rem; font-weight: bold; margin: 16px 0; color: #222; }
+h2 { font-size: 1rem; color: #444; margin: 20px 0 8px; }
+ul, ol { padding-left: 20px; margin: 0 0 16px 0; }
+li { margin-bottom: 6px; font-size: 0.95rem; }
+.numbers { font-size: 0.85rem; color: #666; margin-top: 24px; border-top: 1px solid #eee; padding-top: 12px; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header">Night Hire · Tue 22 Dec · worked 22:42 to 23:46 IST (1 h 4 min), still running; never interrupted</div>
+<p>Last night a new hire tried to set up 16 of your repos using only their READMEs, each time in a brand-new container.</p>
+<div class="summary">Can a stranger run it today?   3 yes · 2 fixed tonight · 11 need you</div>
+<h2>Needs you (11)</h2>
+<ol>
+<li><strong>beacon</strong>: setup failed on Python 3.12, Python 3.13, Python 3.14 for a reason the rules don&#039;t know yet (the night log has the error); neither of Tirion&#039;s fixes passed a fresh new hire.</li>
+<li><strong>code-Tracker</strong>: the README gives no commands to run, so the new hire couldn&#039;t check it.</li>
+<li><strong>EPI-Graph</strong>: setup failed on Node 22; the Mentor&#039;s reading: pip not installed.</li>
+<li><strong>got-quiz-app</strong>: the README gives no commands to run, so the new hire couldn&#039;t check it.</li>
+<li><strong>linguistic-alpha</strong>: it needs an API key, and the README doesn&#039;t say how to get one or run without it.</li>
+<li><strong>mandate-retry-sequencer</strong>: setup failed on Python 3.13, Python 3.14; the Mentor&#039;s reading: uv missing.</li>
+<li><strong>onlabel</strong>: setup failed on Python 3.12, Python 3.13, Python 3.14 for a reason the rules don&#039;t know yet (the night log has the error).</li>
+<li><strong>PAD-peripheral-artery-disease-detection</strong>: setup failed on Python 3.12, Python 3.13, Python 3.14 for a reason the rules don&#039;t know yet (the night log has the error).</li>
+<li><strong>sales-etl-pipeline</strong>: setup failed on Python 3.12, Python 3.13, Python 3.14 for a reason the rules don&#039;t know yet (the night log has the error).</li>
+<li><strong>sensor-dashboard</strong>: setup failed on Node 22 for a reason the rules don&#039;t know yet (the night log has the error).</li>
+<li><strong>sensor-data-pipeline</strong>: the code imports a package the requirements don&#039;t list (Python 3.12, Python 3.13, Python 3.14); Tirion found no safe change.</li>
+</ol>
+<h2>Fixed tonight (2); none merged, they wait for you</h2>
+<ul>
+<li><strong>employee-management-api</strong>: Night Hire: make the README setup work on python:3.14-slim on Python 3.14: https://github.com/Maaadhavq/employee-management-api/pull/1 (SonarQube gate passed)</li>
+<li><strong>inventory-management-api</strong>: Night Hire: Raise pydantic to 2.12.0 and psycopg2-binary to 2.9.11 for Python 3.14 support on Python 3.14: https://github.com/Maaadhavq/inventory-management-api/pull/1 (SonarQube gate passed)</li>
+</ul>
+<h2>Works for a stranger (3)</h2>
+<ul>
+<li>csv-to-json-converter (Python 3.12, Python 3.13, Python 3.14)</li>
+<li>job-finder (Python 3.12, Python 3.13, Python 3.14)</li>
+<li>student-management-cli (Python 3.12, Python 3.13, Python 3.14)</li>
+</ul>
+<h2>What went wrong</h2>
+<ul>
+<li>Nothing went wrong last night.</li>
+</ul>
+<div class="numbers">Numbers: 39 setup attempts · slowest: PAD-peripheral-artery-disease-detection, 3 min · Tirion sessions: 8 · Mentor model answers: 8 · pull requests: 2 · cost: $0 (free tiers)</div>
+</div>
+</body>
+</html>
