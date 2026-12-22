@@ -62,11 +62,17 @@ const CAUSE: Record<string, (where: string) => string> = {
   'command-not-found': (w) => `the README uses a command a clean Linux machine doesn't have (${w})`,
   'module-not-found': (w) => `the code imports a package the requirements don't list (${w})`,
   'port-never-opened': (w) => `the app never started listening after the run command (${w})`,
+  'needs-database': () => "it needs a database, and the README doesn't say how to set one up",
+  'tests-fail': (w) => `setup works, but the README's own test command fails on a clean machine (${w})`,
+  'no-setup-steps': () => 'the README never says how to install or run it',
+  'too-slow': (w) => `a setup step did not finish in its time limit (${w})`,
+  'unreadable-command': () => "the crew misread one of the README's commands (our mistake, not the repo's)",
   network: () => "a network hiccup during the check, not the repo's fault",
   'crew-error': () => 'the check itself failed; see the night log',
 };
 const FIX_REASON: Record<string, string> = {
-  'neither fix passed a fresh new hire': "neither of Tirion's fixes passed a fresh new hire",
+  'neither fix passed a fresh new hire': "none of Tirion's fixes passed a fresh new hire",
+  'the next problem needs a person': 'Tirion fixed this one, but the next problem needs you',
   'fix did not pass a fresh new hire': "Tirion's fix did not pass a fresh new hire",
   'cheat guard': "the cheat guard rejected Tirion's fix",
   'Tirion made no change': 'Tirion found no safe change',
@@ -151,24 +157,41 @@ export function buildMorningReport({ nightId, runsDir, workDir }: MorningReportI
   const needLine = (v: RepoView): string => {
     const open = v.failed.filter((f) => !f.pr);
     if (open.length === 0) return "the README gives no commands to run, so the new hire couldn't check it";
+    // One reason per distinct problem: 3.14 and 3.12 often stop for different ones.
+    const byCause = new Map<string, Failed[]>();
+    for (const f of open) byCause.set(String(f.r.cause ?? ''), [...(byCause.get(String(f.r.cause ?? '')) ?? []), f]);
+    return [...byCause.values()].map((group) => reasonFor(v, group)).join('; ');
+  };
+  const reasonFor = (v: RepoView, open: Failed[]): string => {
     const first = open[0];
     const where = versionList(open.map((f) => f.version));
     const cause = String(first.r.cause ?? '');
     const mentorCause = /cause:\s*([^;]+)/i.exec(String(first.r.mentor ?? ''))?.[1]?.trim();
-    const describe = CAUSE[cause] ??
+    // The rules name the exact package, library or command when they know it: use their words.
+    const exact = first.r.confident && first.r.summary && ['no-wheel-for-python', 'missing-system-library', 'command-not-found', 'module-not-found', 'tests-fail', 'no-setup-steps'].includes(cause)
+      ? (w: string) => `${String(first.r.summary).replace(/\.+$/, '')} (${w})`
+      : undefined;
+    const describe = exact ?? CAUSE[cause] ??
       (mentorCause
         ? (w: string) => `setup failed on ${w}; the Mentor's reading: ${mentorCause}`
         : (w: string) => `setup failed on ${w} for a reason the rules don't know yet (the night log has the error)`);
     let line = describe(where);
     const reason = first.fix?.status === 'needs-you' ? FIX_REASON[String(first.fix.reason)] : undefined;
     if (reason) line += `; ${reason}`;
-    if (v.noSetupSteps) line += '; the README also gives no commands to run';
+    if (v.noSetupSteps && cause !== 'no-setup-steps') line += '; the README also gives no commands to run';
     return line;
   };
-  const fixedLine = (v: RepoView): string =>
-    v.failed
-      .map((f) => `${f.fix?.title ?? f.r.summary ?? String(f.r.cause ?? '').replace(/-/g, ' ')} on ${f.version}: ${f.pr!.url} (${GATE[String(f.fix?.gate)] ?? 'SonarQube gate not read yet'})`)
+  const fixedLine = (v: RepoView): string => {
+    const byPr = new Map<string, Failed[]>();
+    for (const f of v.failed.filter((x) => x.pr)) byPr.set(f.pr!.url, [...(byPr.get(f.pr!.url) ?? []), f]);
+    return [...byPr.entries()]
+      .map(([url, group]) => {
+        const f = group[0];
+        const what = f.fix?.title ?? f.r.summary ?? String(f.r.cause ?? '').replace(/-/g, ' ');
+        return `${what} on ${versionList(group.map((g) => g.version))}: ${url} (${GATE[String(f.fix?.gate)] ?? 'SonarQube gate not read yet'})`;
+      })
       .join('; ');
+  };
   const yesLine = (v: RepoView) => `${v.repo} (${versionList(v.passed)})`;
 
   const bad = events.filter((e) => ['ERROR', 'RESUME', 'REPAIR', 'CHAOS', 'ROLLBACK', 'GUARD'].includes(e.kind));
@@ -178,9 +201,9 @@ export function buildMorningReport({ nightId, runsDir, workDir }: MorningReportI
   let slowest = { repo: '-', durationMs: 0 };
   for (const r of results) if ((r.durationMs ?? 0) > slowest.durationMs) slowest = { repo: String(r.repo), durationMs: r.durationMs };
   const slowFmt = slowest.durationMs >= 60_000 ? `${Math.round(slowest.durationMs / 60_000)} min` : `${Math.round(slowest.durationMs / 1000)} s`;
-  const tirionSessions = events.filter((e) => e.kind === 'FIX' && /Tirion is fixing|second try/.test(String(e.msg ?? ''))).length;
+  const tirionSessions = events.filter((e) => e.kind === 'FIX' && /^Tirion (is fixing|gets another try)/.test(String(e.msg ?? ''))).length;
   const mentorAnswers = events.filter((e) => e.kind === 'STEP' && /Mentor:/.test(String(e.msg ?? ''))).length;
-  const prs = all.reduce((n, v) => n + v.failed.filter((f) => f.pr).length, 0);
+  const prs = new Set(all.flatMap((v) => v.failed.filter((f) => f.pr).map((f) => f.pr!.url))).size;
   const numbersLine = `Numbers: ${results.length} setup attempts · slowest: ${slowest.repo}, ${slowFmt} · Tirion sessions: ${tirionSessions} · Mentor model answers: ${mentorAnswers} · pull requests: ${prs} · cost: $0 (free tiers)`;
 
   const intro = `Last night a new hire tried to set up ${all.length} of your repos using only their READMEs, each time in a brand-new container.`;

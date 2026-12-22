@@ -14,6 +14,8 @@ export interface RunTirionFixOptions {
   timeoutSec: number;
   model: string;
   command?: string;
+  /** Continue this Tirion session instead of starting a new one (after a per-minute limit, for example). */
+  resume?: string;
 }
 
 export interface RunTirionFixResult {
@@ -24,7 +26,7 @@ export interface RunTirionFixResult {
 }
 
 export async function runTirionFix(options: RunTirionFixOptions): Promise<RunTirionFixResult> {
-  const { worktreeDir, task, timeoutSec, model, command = "tirion" } = options;
+  const { worktreeDir, task, timeoutSec, model, command = "tirion", resume } = options;
   const lockPath = path.join(worktreeDir, ".night-hire-task.lock");
 
   // Set OMEGA_HOME if not set so store key can be created in temp/writable dir
@@ -65,7 +67,7 @@ export async function runTirionFix(options: RunTirionFixOptions): Promise<RunTir
 
     let cmdExec = command;
     let cmdArgs: string[] = [
-      "--mode", "build",
+      ...(resume ? ["--resume", resume] : ["--mode", "build"]),
       "--prompt", task,
       "--prompt-permission-mode", "fail-on-ask",
       "--build-provider-profile", "google",

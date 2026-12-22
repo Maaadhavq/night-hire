@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Starts the night runner detached from this terminal, then follows the night here.
 # A closed terminal, Ctrl-C or a restarted session stops only the following, never the night.
-# Keep this terminal open all night anyway: while it is attached, WSL stays up.
+# On WSL something must stay attached all night, or WSL shuts down: keep this terminal open. A terminal inside an app
+# that updates itself overnight closes with it (that ended the night of 22 Dec after 2 h 26 min), so on Windows start
+# it as a process of its own, from PowerShell:
+#   Invoke-CimMethod Win32_Process Create @{CommandLine='wsl.exe -d Ubuntu --cd /home/<you>/night-hire -- bash bin/night-run.sh 6.5 --chaos 3'}
 #
 #   bin/night-run.sh <hours> [night-shift.sh options, e.g. --chaos 3 --mode check]
 set -u
@@ -24,4 +27,5 @@ for _ in $(seq 1 60); do
   [[ -n "$NIGHT" ]] && [[ -f "$RUNS/$NIGHT/night-shift.log" ]] && break
   sleep 2
 done
-exec tail -n 40 -F "$NH/supervisor.log" "$RUNS/${NIGHT:-unknown}/night-shift.log"
+# Ends by itself when the night does.
+exec tail --pid="$(pgrep -of 'bin/night-shift.sh')" -n 40 -F "$NH/supervisor.log" "$RUNS/${NIGHT:-unknown}/night-shift.log"

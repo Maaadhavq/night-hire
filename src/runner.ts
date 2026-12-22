@@ -33,6 +33,10 @@ export interface CheckResult {
   resumed?: boolean;
   /** Short SHA of the commit that was checked. */
   commit?: string;
+  /** What the app did once it was up ("the app answered on port 8000"). */
+  ready?: string;
+  /** Set when the new hire got the empty PostgreSQL the README asks for ("ready"), or it did not start ("failed"). */
+  database?: string;
 }
 
 export const checkpointPath = (runId: string) => path.join(workDir, "checkpoints", `${runId}.json`);
@@ -94,6 +98,9 @@ export async function runRepoCheck(check: RepoCheck, deps: ToolDeps): Promise<Ch
   if (sha && sha !== "local") result.commit = String(sha);
   const kinds = String(cp?.state?.nodes?.plan?.content?.findings ?? "").split(",").filter(Boolean);
   result.findings = kinds.map((kind) => ({ kind }));
+  const attempt = cp?.state?.nodes?.attempt?.content ?? {};
+  if (attempt.ready) result.ready = String(attempt.ready);
+  if (attempt.database) result.database = String(attempt.database);
   if (!failed) {
     saveJson(resultPath(check.runId), result);
     deps.event("RESULT", check.repo, null, `${result.status}${result.cause && result.cause !== "none" ? `: ${result.cause}` : ""} on ${check.image.split("/").pop()}`, result);

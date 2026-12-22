@@ -15,7 +15,7 @@ export function checkWorkflow() {
       }),
       toolStep("read", "read_readme", { arguments: { dir: "{{nodes.clone.content.dir}}", repo: "{{input.repo}}" } }),
       toolStep("plan", "plan_script", {
-        arguments: { readme: "{{nodes.read.content.readme}}", files: "{{nodes.read.content.files}}", repo: "{{input.repo}}" },
+        arguments: { readme: "{{nodes.read.content.readme}}", files: "{{nodes.read.content.files}}", image: "{{input.image}}", repo: "{{input.repo}}" },
       }),
       toolStep("attempt", "attempt_setup", {
         arguments: {
@@ -23,6 +23,8 @@ export function checkWorkflow() {
           image: "{{input.image}}",
           runId: "{{input.runId}}",
           script: "{{nodes.plan.content.script}}",
+          stepCount: "{{nodes.plan.content.stepCount}}",
+          database: "{{nodes.read.content.database}}",
           repo: "{{input.repo}}",
         },
       }),
@@ -34,7 +36,9 @@ export function checkWorkflow() {
           failedStep: "{{nodes.attempt.content.failedStep}}",
           stdoutTail: "{{nodes.attempt.content.stdoutTail}}",
           stderrTail: "{{nodes.attempt.content.stderrTail}}",
+          errors: "{{nodes.attempt.content.errors}}",
           findings: "{{nodes.plan.content.findings}}",
+          hasReadme: "{{nodes.read.content.hasReadme}}",
         },
       }),
       outputStep("out", { inputFrom: "nodes.diagnose" }),

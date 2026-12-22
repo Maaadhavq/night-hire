@@ -119,3 +119,19 @@ export function describeWheelFix(f: WheelFix, py: string): string {
     ? `${f.pkg} ${f.to} is the oldest release after ${f.from} whose ${f.via.dep} (${f.via.version}) has a ready-made build for Python ${py} on Linux x86_64`
     : `${f.pkg} ${f.to} is the oldest release after ${f.from} with a ready-made build for Python ${py} on Linux x86_64`;
 }
+
+/**
+ * Requirements with no upper limit whose newest release is a new major version ("pandas>=2.0.0" installs 3.1.2 today):
+ * the usual reason a project that worked last year fails now.
+ */
+export async function newestMajors(requirements: string, get: Fetcher = politeFetch): Promise<string[]> {
+  const found: string[] = [];
+  for (const raw of requirements.split("\n").slice(0, 60)) {
+    const m = /^\s*([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]]*\])?\s*>=\s*(\d+(?:\.\d+)*)\s*(?:[;#].*)?$/.exec(raw);
+    if (!m) continue;
+    const meta = await get(`https://pypi.org/pypi/${m[1]}/json`);
+    const newest = ((meta?.releases ?? []) as string[]).filter(numeric).sort(cmp).pop();
+    if (newest && Number(newest.split(".")[0]) > Number(m[2].split(".")[0])) found.push(`${m[1]} (asks for >=${m[2]}, installs ${newest})`);
+  }
+  return found;
+}
