@@ -4,11 +4,12 @@ export interface Step {
   source: 'readme' | 'inferred';
   line?: number;
   background?: boolean;
+  kind?: 'setup' | 'run' | 'test';
   readyCheck?: { port: number };
 }
 
 export interface Finding {
-  kind: 'windows-only' | 'needs-secret' | 'no-setup-steps';
+  kind: 'windows-only' | 'needs-secret' | 'no-setup-steps' | 'usage-examples-skipped';
   message: string;
   severity: 'info' | 'warning' | 'error';
 }
@@ -16,6 +17,7 @@ export interface Finding {
 export function extractSetupScript(readmeText: string): { steps: Step[]; findings: Finding[] } {
   const steps: Step[] = [];
   const findings: Finding[] = [];
+  let runCount = 0;
 
   const lines = readmeText.split('\n');
   let inFence = false;
@@ -42,18 +44,26 @@ export function extractSetupScript(readmeText: string): { steps: Step[]; finding
 
     if (inFence) {
       const validLangs = ['', 'bash', 'sh', 'shell', 'console', 'zsh', 'powershell', 'ps1', 'cmd', 'bat'];
-      if (validLangs.includes(fenceLang)) {
-        if (trimmed !== '' && !trimmed.startsWith('#')) {
-          let cmd = trimmed;
-          if (cmd.startsWith('$ ')) {
-            cmd = cmd.slice(2).trim();
-          } else if (cmd.startsWith('> ')) {
-            cmd = cmd.slice(2).trim();
-          }
+      const isCommandFence = validLangs.includes(fenceLang);
+      const allowedCommands = ['pip', 'pip3', 'python', 'python3', 'py', 'uv', 'poetry', 'pipenv', 'conda', 'npm', 'npx', 'yarn', 'pnpm', 'node', 'git', 'cd', 'source', '.', 'export', 'cp', 'mv', 'mkdir', 'make', 'docker', 'docker-compose', 'uvicorn', 'gunicorn', 'flask', 'streamlit', 'pytest', 'jupyter', 'alembic', 'curl', 'wget', 'chmod', 'bash', 'sh'];
 
-          if (cmd !== '') {
+      if (trimmed !== '' && !trimmed.startsWith('#')) {
+        let cmd = trimmed;
+        if (cmd.startsWith('$ ')) {
+          cmd = cmd.slice(2).trim();
+        } else if (cmd.startsWith('> ')) {
+          cmd = cmd.slice(2).trim();
+        }
+
+        if (cmd !== '') {
+          if (isCommandFence || allowedCommands.some(c => cmd.startsWith(c + ' ') || cmd === c)) {
             let translatedCmd = cmd;
             let source: 'readme' | 'inferred' = 'readme';
+
+            // Check if it's a file tree: starts with something like "app/" or "config.py"
+            if (/^[a-zA-Z0-9_.-]+\/|^[a-zA-Z0-9_.-]+\.[a-zA-Z0-9]+/.test(cmd) && !allowedCommands.some(c => cmd.startsWith(c + ' ') || cmd === c)) {
+              continue;
+            }
 
             if (/^py\s+-m\s+venv\s+/.test(cmd)) {
               translatedCmd = cmd.replace(/^py\s+/, 'python ');
@@ -121,18 +131,50 @@ export function extractSetupScript(readmeText: string): { steps: Step[]; finding
 
   for (let i = 0; i < finalRawSteps.length; i++) {
     const raw = finalRawSteps[i];
+    const cmd = raw.command;
+    let kind: 'setup' | 'run' | 'test' = 'setup';
+    let port: number | undefined;
+
+    if (/^(uvicorn|gunicorn|flask\s+run|streamlit\s+run|npm\s+start|npm\s+run\s+dev|node\s+[^\s]+\.js|python\s+manage\.py\s+runserver|python\s+[^\s]+\.py|python\s+-m\s+[^\s]+|jupyter\s+notebook)/.test(cmd)) {
+      // Exclude known setup scripts
+      if (!/setup\.py|manage\.py\s+migrate|-m\s+venv|-m\s+pip/.test(cmd)) {
+        kind = 'run';
+        const portMatch = cmd.match(/--(?:server\.)?port\s+(\d+)|-p\s+(\d+)/);
+        if (portMatch) {
+          port = parseInt(portMatch[1] || portMatch[2], 10);
+        }
+      }
+    } else if (/^(pytest|python\s+-m\s+pytest|npm\s+test|python\s+-m\s+unittest)/.test(cmd)) {
+      kind = 'test';
+    }
+
     const step: Step = {
       n: steps.length + 1,
       command: raw.command,
       source: raw.source,
+      kind,
     };
 
-    if (/^(uvicorn|gunicorn|npm\s+run\s+dev|node\s+server\.js|python\s+-m\s+http\.server)/.test(raw.command)) {
-      step.background = true;
-      step.readyCheck = { port: 8000 };
+    if (kind === 'run') {
+      if (steps.some(s => s.kind === 'run')) {
+        runCount++;
+      } else {
+        step.background = true;
+        step.readyCheck = { port: port || 8000 };
+        steps.push(step);
+        runCount++;
+      }
+    } else {
+      steps.push(step);
     }
+  }
 
-    steps.push(step);
+  if (runCount > 1) {
+    findings.push({
+      kind: 'usage-examples-skipped',
+      message: `${runCount - 1} more run commands not executed`,
+      severity: 'info',
+    });
   }
 
   const fullText = readmeText.toLowerCase();
@@ -159,7 +201,11 @@ export function toShellScript(steps: Step[]): string {
   const lines = ['set -e', ''];
   for (const step of steps) {
     lines.push(`echo "::step ${step.n}::"`);
-    lines.push(step.command);
+    if (step.kind === 'setup' || step.kind === 'test') {
+      lines.push(`timeout 900 ${step.command}`);
+    } else {
+      lines.push(step.command);
+    }
   }
   return lines.join('\n');
 }
