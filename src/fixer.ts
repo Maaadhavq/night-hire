@@ -6,12 +6,12 @@ import { spawnSync } from "node:child_process";
 import { GIT, GH } from "./bins.js";
 import { workDir } from "./paths.js";
 import { saveJson, loadJson } from "./state.js";
-import { extractSetupScript, toShellScript } from "./readme.js";
+import { toShellScript } from "./readme.js";
 import { runInContainer, pickImages, type RunOpts, type RunResult } from "./podman.js";
 import { checkFix } from "./guard.js";
 import { runTirionFix, type RunTirionFixOptions, type RunTirionFixResult } from "./worker.js";
 import { resultPath, checkpointPath, type CheckResult } from "./runner.js";
-import type { EventFn } from "./tools.js";
+import { planSteps, type EventFn } from "./tools.js";
 import { findWheelFix, failingPackage, describeWheelFix, type WheelFix } from "./pypi.js";
 
 export interface FixOps {
@@ -79,6 +79,13 @@ export function fixTask(owner: string, r: CheckResult, errTail: string, feedback
       "Never delete a documented step (add an alternative instead). Never add `|| true` or `--force`. " +
       "Never stub or remove a package. Never touch tests. You cannot run pip or reach the network here: decide from the error and the files. When you are done, stop.",
   ].filter(Boolean).join("\n\n");
+}
+
+/** Why a changed README can't be verified, or null: it must give a new hire at least one setup command, and no fewer than before. */
+export function stepCheck(before: number, after: number): string | null {
+  if (after === 0) return `the changed README gives a new hire no setup commands to run (it gave ${before} before).`;
+  if (after < before) return `the changed README gives a new hire ${after} setup commands; it gave ${before} before.`;
+  return null;
 }
 
 /** At most this many Tirion sessions per night, to stay inside the free model quota. */
@@ -201,7 +208,21 @@ export async function tryFix(
     // A second, brand-new new hire on the fixed branch: first on the image that failed, then on the other versions of
     // the same language, so a fix can't break a version that worked. Each run gets a fresh copy of the branch (the
     // container must leave nothing in the commit).
-    const { steps } = extractSetupScript(after(readmeName));
+    // The second new hire plans exactly as the first did (README commands, or the obvious install when there are
+    // none). And a verification is only as good as the commands it runs: fewer commands than before, or none, is
+    // refused. Found on 22 Dec, when a "verification" passed in 1 s with nothing to run.
+    const filesAt = (rev: string) => ops.sh(GIT, ["ls-tree", "--name-only", rev], dir).out.split("\n").map((x) => x.trim()).filter(Boolean);
+    const { steps } = planSteps(after(readmeName), filesAt("HEAD"));
+    const hidden = stepCheck(planSteps(before(readmeName), filesAt(baseSha)).steps.length, steps.length);
+    if (hidden) {
+      event("VERIFY", r.repo, null, `rejected ${fp}: ${hidden}`);
+      feedback = `${hidden} Keep every setup command where a newcomer can copy it: in a fenced bash block, or as inline code that holds only the command.`;
+      if (attempt === 2) {
+        save({ status: "needs-you", reason: "the fixed README hides its setup commands" });
+        return;
+      }
+      continue;
+    }
     const script = toShellScript(steps);
     const lang = r.image.includes("node:") ? "node" : "python";
     const images = [r.image, ...pickImages(lang).filter((i) => i !== r.image)];
@@ -252,8 +273,7 @@ export async function tryFix(
   // Title: Tirion's own commit subject says what changed; else what the fix is for.
   const subjects = ops.sh(GIT, ["log", "--format=%s", `${baseSha}..HEAD`], dir).out.split("\n").map((x) => x.trim()).filter((x) => x && !x.startsWith("Night Hire:"));
   const title = `Night Hire: ${subjects[0] ?? `make the README setup work on ${r.image.split("/").pop()}`}`.slice(0, 120);
-  if (!pr) {
-    const body = [
+  const body = [
       `**What a new hire hit:** following the README in a clean \`${r.image.split("/").pop()}\` container, setup stopped at step ${r.failedStep ?? "?"}: ${r.summary ?? r.cause}.`,
       "",
       `**What changed:** the smallest fix the Tirion coding agent found (Tirion session \`${sessionId}\`):`,
@@ -266,6 +286,12 @@ export async function tryFix(
       "",
       "Opened by Night Hire during the WeMakeDevs Night Shift hackathon. It never merges: please review.",
     ].join("\n");
+  let reused = false;
+  if (pr) {
+    // The branch got new, verified commits: the description must say what was proven this time, not before.
+    reused = true;
+    ops.sh(GH, ["pr", "edit", String(pr.number), "--repo", `${owner}/${r.repo}`, "--title", title, "--body", body], dir);
+  } else {
     const created = ops.sh(GH, ["pr", "create", "--repo", `${owner}/${r.repo}`, "--head", branch, "--base", defaultBranch, "--title", title, "--body", body], dir);
     const url = created.out.match(/https:\/\/github\.com\/\S+\/pull\/(\d+)/);
     if (!url) {
@@ -277,7 +303,7 @@ export async function tryFix(
   save({ status: "pr-open", pr, title, sessionId, verifiedOn: r.image, verifyMs: v.durationMs });
   const res: any = loadJson(resultPath(r.runId), null);
   if (res) saveJson(resultPath(r.runId), { ...res, pr, fixedBy: "tirion" });
-  event("PR", r.repo, null, `opened ${pr.url} for ${fp}`, { pr, sessionId });
+  event("PR", r.repo, null, `${reused ? "updated" : "opened"} ${pr.url} for ${fp}${reused ? " with newly verified commits and a description of what was proven" : ""}`, { pr, sessionId });
 
   // 6. Read SonarQube's quality gate for the PR (docs-only changes may show NONE).
   let status = "PENDING";

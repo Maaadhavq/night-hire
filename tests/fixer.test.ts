@@ -43,3 +43,20 @@ test("low-confidence or needs-you failures are not handed to Tirion", async () =
   });
   assert.equal(called, false);
 });
+
+test("the second new hire plans like the first, and a README left with fewer commands can't be verified (22 Dec)", async () => {
+  const { stepCheck } = await import("../src/fixer.js");
+  const { planSteps } = await import("../src/tools.js");
+  // inventory-management-api's README gives only inline commands: both new hires fall back to the obvious install.
+  const before = "## How to Run\n1. Install dependencies: `pip install -r requirements.txt`\n";
+  const after = "## How to Run\n1. Install dependencies (Python 3.12, 3.13, or 3.14): `pip install -r requirements.txt`\n";
+  const b = planSteps(before, ["README.md", "requirements.txt"]).steps;
+  const a = planSteps(after, ["README.md", "requirements.txt"]).steps;
+  assert.deepEqual(a.map((s: any) => s.command), ["pip install -r requirements.txt"], "the verification must run the install");
+  assert.equal(stepCheck(b.length, a.length), null);
+  assert.match(String(stepCheck(1, 0)), /no setup commands/);
+  assert.match(String(stepCheck(2, 1)), /1 setup commands; it gave 2 before/);
+  assert.equal(stepCheck(0, 2), null);
+  assert.match(String(stepCheck(0, 0)), /no setup commands/);
+  assert.equal(planSteps("# Nothing here", ["README.md"]).steps.length, 0);
+});

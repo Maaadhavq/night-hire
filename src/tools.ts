@@ -34,6 +34,20 @@ const strings = (...keys: string[]) => ({
 const README_NAMES = ["README.md", "readme.md", "Readme.md", "README.rst", "README.txt", "README"];
 
 /** The Mentor: an Omega agent on Gemma 4 (Google free tier) with the local Ollama model as fallback. */
+/**
+ * The setup steps a new hire follows: the README's own commands, or, when the README gives none, the obvious install
+ * (marked as inferred). The check and the Fixer's second new hire both plan with this, so they follow the same steps.
+ */
+export function planSteps(readme: string, files: string[]): { steps: any[]; findings: any[] } {
+  const { steps, findings } = extractSetupScript(readme);
+  if (steps.length === 0 && files.includes("requirements.txt")) {
+    steps.push({ n: 1, command: "pip install -r requirements.txt", source: "inferred", kind: "setup" });
+  } else if (steps.length === 0 && files.includes("package.json")) {
+    steps.push({ n: 1, command: "npm install", source: "inferred", kind: "setup" });
+  }
+  return { steps, findings };
+}
+
 /** The Mentor's one answer line (`cause: ...; fix: doc|code|needs-you|infra`), with any thinking out loud dropped. */
 export function mentorAnswer(raw: string): string | null {
   const text = raw.replace(/<thought>[\s\S]*?(<\/thought>|$)/gi, "");
@@ -113,14 +127,7 @@ export function makeTools(deps: ToolDeps) {
     inputSchema: strings("readme", "files", "repo"),
     annotations: { idempotent: true }, // Omega re-runs a step cut off by a kill only if it is idempotent
     execute: async (input: any) => {
-      const { steps, findings } = extractSetupScript(String(input.readme));
-      const files = String(input.files).split(",");
-      // A README with no setup steps: the new hire still tries the obvious install, marked as inferred.
-      if (steps.length === 0 && files.includes("requirements.txt")) {
-        steps.push({ n: 1, command: "pip install -r requirements.txt", source: "inferred", kind: "setup" } as any);
-      } else if (steps.length === 0 && files.includes("package.json")) {
-        steps.push({ n: 1, command: "npm install", source: "inferred", kind: "setup" } as any);
-      }
+      const { steps, findings } = planSteps(String(input.readme), String(input.files).split(","));
       const script = toShellScript(steps);
       const kinds = findings.map((f: any) => f.kind).join(",");
       ev("STEP", input.repo, "3/5", `plan: ${steps.length} steps${kinds ? `; findings: ${kinds}` : ""}`, {

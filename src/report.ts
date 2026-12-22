@@ -71,6 +71,7 @@ const FIX_REASON: Record<string, string> = {
   'cheat guard': "the cheat guard rejected Tirion's fix",
   'Tirion made no change': 'Tirion found no safe change',
   'Tirion budget for the night used up': "the night's Tirion budget ran out first",
+  'the fixed README hides its setup commands': "Tirion's fix hid the README's setup commands from the new hire",
 };
 
 const GATE: Record<string, string> = {
