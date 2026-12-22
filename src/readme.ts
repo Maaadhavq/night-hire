@@ -9,7 +9,7 @@ export interface Step {
 }
 
 export interface Finding {
-  kind: 'windows-only' | 'needs-secret' | 'no-setup-steps' | 'usage-examples-skipped';
+  kind: 'windows-only' | 'needs-secret' | 'no-setup-steps' | 'usage-examples-skipped' | 'docker-step-skipped';
   message: string;
   severity: 'info' | 'warning' | 'error';
 }
@@ -105,6 +105,17 @@ export function extractSetupScript(readmeText: string): { steps: Step[]; finding
               }
             }
 
+            // The new hire's container has no Docker daemon: record Docker steps instead of failing on them.
+            if (/^(docker|docker-compose|podman)(\s|$)/.test(translatedCmd)) {
+              if (!findings.some(f => f.kind === 'docker-step-skipped')) {
+                findings.push({
+                  kind: 'docker-step-skipped',
+                  message: 'Docker steps are not run inside the clean container; the plain setup path is tested instead',
+                  severity: 'info',
+                });
+              }
+              continue;
+            }
             rawSteps.push({ command: translatedCmd, source });
           }
         }
@@ -177,8 +188,9 @@ export function extractSetupScript(readmeText: string): { steps: Step[]; finding
     });
   }
 
-  const fullText = readmeText.toLowerCase();
-  if (fullText.includes('api_key') || fullText.includes('secret') || fullText.includes('token') || /export\s+\w+=\s*<[^>]+>/.test(readmeText)) {
+  // Only flag a secret when the README asks the reader to supply one (a placeholder or a KEY/TOKEN/SECRET variable),
+  // not whenever the word "token" appears.
+  if (/<\s*your[-_ ][^>]*>|your[-_ ]?(api[-_ ]?key|token|secret)|\b[A-Z][A-Z0-9_]*(API_KEY|_TOKEN|_SECRET|PASSWORD)\b\s*=|sk-[A-Za-z0-9]{4,}/i.test(readmeText)) {
     findings.push({
       kind: 'needs-secret',
       message: 'Requires secret configuration',
@@ -197,14 +209,39 @@ export function extractSetupScript(readmeText: string): { steps: Step[]; finding
   return { steps, findings };
 }
 
+// Shell builtins change the shell itself, so they cannot run under `timeout` (a separate program).
+const BUILTIN = /^(\.|source|cd|export|alias|set|unset)(\s|$)/;
+
 export function toShellScript(steps: Step[]): string {
   const lines = ['set -e', ''];
   for (const step of steps) {
     lines.push(`echo "::step ${step.n}::"`);
-    if (step.kind === 'setup' || step.kind === 'test') {
-      lines.push(`timeout 900 ${step.command}`);
-    } else {
+    if (step.kind === 'run') {
+      // Start the app, give it up to 90 s: a port that answers, a process still alive at 90 s, or exit 0 all count as
+      // "a newcomer got it running"; a non-zero exit first is a failure of this step.
+      const port = step.readyCheck?.port ?? 0;
+      lines.push(
+        `( ${step.command} ) > /tmp/nh-run.log 2>&1 &`,
+        'NH_PID=$!; NH_OK=0; NH_RC=0',
+        'for nh_i in $(seq 1 90); do',
+        '  if ! kill -0 "$NH_PID" 2>/dev/null; then',
+        '    wait "$NH_PID" || NH_RC=$?',
+        `    if [ "$NH_RC" -eq 0 ]; then NH_OK=1; echo "::ready:: exited 0"; break; fi`,
+        `    echo "::step ${step.n}:: exited $NH_RC"; tail -n 40 /tmp/nh-run.log; exit "$NH_RC"`,
+        '  fi',
+        port
+          ? `  if (exec 3<>/dev/tcp/127.0.0.1/${port}) 2>/dev/null; then NH_OK=1; echo "::ready:: port ${port}"; break; fi`
+          : '  :',
+        '  sleep 1',
+        'done',
+        '[ "$NH_OK" -eq 1 ] || echo "::ready:: still running after 90s"',
+        'kill "$NH_PID" 2>/dev/null || true; sleep 1; kill -9 "$NH_PID" 2>/dev/null || true',
+        'tail -n 20 /tmp/nh-run.log || true',
+      );
+    } else if (BUILTIN.test(step.command)) {
       lines.push(step.command);
+    } else {
+      lines.push(`timeout 900 ${step.command}`);
     }
   }
   return lines.join('\n');
