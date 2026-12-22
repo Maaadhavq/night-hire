@@ -1,4 +1,16 @@
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
+import { workDir } from './paths.js';
+
+// Containers carry a label for the work folder that started them, so a start-up sweep only removes its own
+// leftovers, never those of another run (a test, a dry run) on the same machine.
+function cacheDir(kind: string): string {
+  const dir = path.join(workDir, 'cache', kind);
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+export const WORK_LABEL = `night-hire.work=${crypto.createHash('sha1').update(workDir).digest('hex').slice(0, 10)}`;
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -34,8 +46,12 @@ export function createPodman(spawnFn = spawn): Podman {
       const args = [
         'run', '--rm', '--pull=never',
         '--label', `night-hire.run=${opts.runId}`,
+        '--label', WORK_LABEL,
         // The fresh clone is the only thing the new hire gets: mounted at /work, which is also the working directory.
         '-v', `${opts.repoDir}:/work`, '-w', '/work',
+        // Package downloads are cached between checks (pip and npm caches only), so re-checks don't download the
+        // same files again all night. The container and the clone are still brand new every time.
+        '-v', `${cacheDir('pip')}:/root/.cache/pip`, '-v', `${cacheDir('npm')}:/root/.npm`,
         opts.image,
         'bash', '-lc', opts.script
       ];
@@ -96,7 +112,7 @@ export function createPodman(spawnFn = spawn): Podman {
     },
 
     async sweepContainers(runId?: string): Promise<void> {
-      const filter = runId ? `label=night-hire.run=${runId}` : 'label=night-hire.run';
+      const filter = runId ? `label=night-hire.run=${runId}` : `label=${WORK_LABEL}`;
       const { stdout } = await new Promise<{ stdout: string }>((resolve) => {
         const p = spawnFn('podman', ['ps', '-aq', '--filter', filter]);
         let out = '';

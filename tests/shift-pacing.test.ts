@@ -1,0 +1,49 @@
+// The Shift Lead keeps watch after the first round: no re-check while nothing changed, a re-check on a new commit.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nh-pacing-"));
+process.env.NIGHT_HIRE_WORK_DIR = path.join(tmp, "work");
+process.env.NIGHT_HIRE_RUNS_DIR = path.join(tmp, "runs");
+process.env.NIGHT_HIRE_MODEL = "echo";
+process.env.OMEGA_TOOL_JOURNAL_DIR = path.join(tmp, "journal");
+
+const repoDir = path.join(tmp, "watched-repo");
+fs.mkdirSync(repoDir, { recursive: true });
+fs.writeFileSync(path.join(repoDir, "README.md"), "# Watched\n\n```bash\npip install -r requirements.txt\n```\n");
+fs.writeFileSync(path.join(repoDir, "requirements.txt"), "requests==2.32.3\n");
+const git = (...args: string[]) => spawnSync("git", ["-C", repoDir, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { encoding: "utf8" });
+git("init", "-q");
+git("add", ".");
+git("commit", "-q", "-m", "first");
+
+const { runShift } = await import("../src/shift.js");
+
+test("after round 1 the shift waits while nothing changes, and re-checks a repo once when it gets a new commit", async () => {
+  const passing = async () => ({ exitCode: 0, timedOut: false, durationMs: 10, lastStep: 1, stdoutTail: "ok", stderrTail: "" });
+  // A new commit lands 2.5 s into the shift.
+  setTimeout(() => {
+    fs.appendFileSync(path.join(repoDir, "README.md"), "\nUpdated.\n");
+    git("commit", "-q", "-am", "second");
+  }, 2500);
+  const r = await runShift({
+    hours: 0.0017, // about 6 s
+    mode: "check",
+    targets: [{ repo: `file://${repoDir}`, lang: "python" }],
+    deps: { run: passing, mentor: async () => null },
+    images: () => ["docker.io/library/python:3.13-slim"],
+    sweep: async () => {},
+    watchMinutes: 0.005, // look every 0.3 s
+    recheckHours: 10,
+    remoteHead: () => git("rev-parse", "HEAD").stdout.trim() || null,
+  });
+  const log = fs.readFileSync(path.join(process.env.NIGHT_HIRE_RUNS_DIR!, r.nightId, "night-shift.log"), "utf8");
+  const results = log.split("\n").filter((l) => /\sRESULT\s/.test(l));
+  assert.equal(results.length, 2, `expected the first check and one re-check, got:\n${log}`);
+  assert.match(log, /RECHECK.*new commit/);
+  assert.ok((log.match(/\sWAIT\s/g) ?? []).length >= 2, "waits between rounds");
+});

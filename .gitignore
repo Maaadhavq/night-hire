@@ -159,3 +159,6 @@ dist/
 .night-hire/
 *.tmp
 .spike/
+
+# Night logs in runs/ are evidence: keep them in git
+!runs/**/*.log

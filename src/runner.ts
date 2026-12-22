@@ -31,6 +31,8 @@ export interface CheckResult {
   durationMs?: number;
   finishedAt: string;
   resumed?: boolean;
+  /** Short SHA of the commit that was checked. */
+  commit?: string;
 }
 
 export const checkpointPath = (runId: string) => path.join(workDir, "checkpoints", `${runId}.json`);
@@ -86,8 +88,10 @@ export async function runRepoCheck(check: RepoCheck, deps: ToolDeps): Promise<Ch
     finishedAt: new Date().toISOString(),
     resumed,
   };
-  // Findings from the plan step, for the morning report.
+  // Findings from the plan step, for the morning report; the commit from the clone step.
   const cp: any = loadJson(cpFile, null);
+  const sha = cp?.state?.nodes?.clone?.content?.sha;
+  if (sha && sha !== "local") result.commit = String(sha);
   const kinds = String(cp?.state?.nodes?.plan?.content?.findings ?? "").split(",").filter(Boolean);
   result.findings = kinds.map((kind) => ({ kind }));
   if (!failed) {

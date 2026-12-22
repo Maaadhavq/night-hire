@@ -67,4 +67,5 @@ test("a short shift checks every target and logs START and END; a second shift i
   const log = fs.readFileSync(path.join(process.env.NIGHT_HIRE_RUNS_DIR!, r.nightId, "night-shift.log"), "utf8");
   assert.match(log, /START|RESTART/);
   assert.match(log, /END/);
+  assert.match(log, /\sRESULT\s/, "the check must finish with a result, not crash");
 });
