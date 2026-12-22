@@ -165,6 +165,30 @@ test("a per-minute limit is waited out and a permission question refused, in the
   assert.equal((loadJson(path.join(process.env.NIGHT_HIRE_WORK_DIR!, "fixes", "tirion-budget-night-limits.json"), null) as any).used, 1, "one session, however often it was continued");
 });
 
+test("a used-up or overloaded model rests and the next one takes over; with none left the fix waits, untried", async () => {
+  const w = world("models", "pydantic==2.10.4\n");
+  w.container = (req) => (req.includes("2.12.0") ? run({}) : noWheel);
+  const daily = { status: "failed", stdoutTail: "error: provider request failed: (RESOURCE_EXHAUSTED) limit: 500, model: x, description: Generate content requests per day limit exceeded on Free Tier. Please retry in 14h17m16.005057096s." };
+  const busy = { status: "failed", stdoutTail: "error: provider request failed: This model is currently experiencing high demand. Please try again later." };
+  w.turns = [() => daily, () => busy, () => daily];
+  const file = (name: string) => loadJson(path.join(process.env.NIGHT_HIRE_WORK_DIR!, "fixes", `${name}-night-models.json`), {}) as any;
+  await fix(w, failure("models", "fffffffffff1"));
+  assert.deepEqual(w.asked.map((a) => a.model), ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview"]);
+  assert.equal((loadJson(record("fffffffffff1"), null) as any).status, "waiting");
+  assert.equal(file("attempts").models, 0, "it doesn't count as tried");
+  assert.equal(w.gh.length, 0);
+  // While all three rest, the next check asks nobody and spends no session.
+  await fix(w, failure("models", "fffffffffff1"));
+  assert.equal(w.asked.length, 3);
+  assert.equal(file("tirion-budget").used, 1);
+  // One is back: the fix goes through.
+  saveJson(path.join(process.env.NIGHT_HIRE_WORK_DIR!, "fixes", "quota-night-models.json"), { ...file("quota"), "gemini-3.1-flash-lite": Date.now() - 1 });
+  w.turns = [(dir) => setReq(dir, "pydantic==2.12.0\n")];
+  await fix(w, failure("models", "fffffffffff1"));
+  assert.equal(w.asked[3].model, "gemini-3.1-flash-lite");
+  assert.ok(w.gh.some((a) => a[1] === "create"), w.events.join("\n"));
+});
+
 test("a careless fix is sent back by the guard; a cheat ends it", async () => {
   const w = world("careless", "# 2.10.4: the last one we tested\npydantic==2.10.4\n");
   w.container = (req) => (req.includes("2.12.0") ? run({}) : noWheel);

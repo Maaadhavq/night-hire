@@ -52,7 +52,7 @@ Needs Linux or WSL 2, Node 22.18+, rootless podman, bubblewrap and the Tirion CL
 ```bash
 npm ci
 npx tsx src/cli.ts replay          # no keys, no containers, under a minute: a check is killed mid-way, then resumed
-npm test                           # 81 tests, no keys or network needed (one kills a real process with SIGKILL)
+npm test                           # 84 tests, no keys or network needed (one kills a real process with SIGKILL)
 bin/night-run.sh 6.5 --chaos 3     # the real night, detached: 6.5 hours, three planned kills, fix mode
 bin/night-run.sh 1 --mode check    # check only: no fixes, no pull requests
 npx tsx src/cli.ts report          # the morning report for the current night
@@ -64,7 +64,8 @@ SonarQube projects), never in the repo or the logs. The GitHub token is fine-gra
 
 ## Models (free)
 
-- Tirion's fixes: Gemini 3.5 Flash Lite on the free tier, at most 14 Tirion sessions a night.
+- Tirion's fixes: Gemini 3.5 Flash Lite, then 3.1 Flash Lite, then 3 Flash, all on the free tier. A model whose daily quota
+  is used up, or that is overloaded, rests while the next one takes over. At most 18 Tirion sessions a night.
 - The Mentor: Gemma 4 31B on the free tier, falling back to qwen3 8B on a local Ollama through Omega's `modelRouter`.
 - Most of the crew is plain code: a model is asked only when the rules don't know the answer.
 
@@ -72,7 +73,7 @@ SonarQube projects), never in the repo or the logs. The GitHub token is fine-gra
 
 - Pull requests only, on `night-hire/*` branches. Never merges, never pushes to a default branch.
 - One check at a time; a repo is re-checked only after a new commit or 2 hours; PyPI lookups are paced and cached.
-- At most 3 fixes per repo and 4 Tirion sessions per fix a night; anything unclear goes to "needs you" instead of a guess.
+- At most 3 fixes per repo and 5 Tirion sessions per fix a night; anything unclear goes to "needs you" instead of a guess.
 - A pull request proven with an older, weaker check is proven again; if it doesn't hold up, it gets a comment saying so.
 - Secrets and paid services are never faked: the report says what a person must provide. PostgreSQL is the one thing
   the crew sets up itself, empty, because the README tells a newcomer to do exactly that.

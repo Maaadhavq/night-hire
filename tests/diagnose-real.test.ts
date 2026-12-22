@@ -66,3 +66,38 @@ test("the most frequent error in the whole output explains failing tests (mandat
   const again = diagnose({ repo: "r", step: "5", stdoutTail: tail, stderrTail: "", errors: "OSError: libgomp.so.1: cannot open shared object file: No such file or directory (44 times)" });
   assert.equal(again.fingerprint, lib.fingerprint, "the same failure keeps its id when a count changes");
 });
+
+test("a missing package that another requirements file lists is pointed out once, with the line that brings them all (PAD)", async () => {
+  const { factsFor } = await import("../src/facts.js");
+  const files = {
+    "requirements.txt": "pandas>=2.0\n",
+    "requirements-dev.txt": "-r requirements.txt\npytest>=7.4\n",
+    "requirements-app.txt": "-r requirements.txt\nstreamlit>=1.30\nbeautifulsoup4>=4.12\nPyYAML>=6.0\n",
+  };
+  const ask = (output: string, installed: string[]) => factsFor({ cause: "module-not-found", output, requirements: files["requirements.txt"], files, installed });
+  const dev = await ask("E   ModuleNotFoundError: No module named 'yaml'", ["requirements-dev.txt"]);
+  assert.match(dev.join("; "), /`PyYAML`; `requirements-app\.txt` already lists it.*`-r requirements-app\.txt` in `requirements-dev\.txt`/);
+  // The app's file includes requirements.txt itself: the opposite line would be a circle.
+  assert.deepEqual(await ask("ModuleNotFoundError: No module named 'yaml'", ["requirements.txt"]), ["the import `yaml` comes from the PyPI package `PyYAML`"]);
+  assert.deepEqual(await ask("ModuleNotFoundError: No module named 'torch'", ["requirements-dev.txt"]), []);
+});
+
+test("an error that names a package gives Tirion the releases to choose from (PAD: scikit-learn 1.9 dropped cv='prefit')", async () => {
+  const { factsFor } = await import("../src/facts.js");
+  const { releaseChoice } = await import("../src/pypi.js");
+  const wheel = (v: string, cp: string) => ({ files: [`scikit_learn-${v}-${cp}-${cp}-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl`] });
+  const pypi: Record<string, any> = {
+    "https://pypi.org/pypi/scikit-learn/json": { releases: ["1.2.2", "1.3.0", "1.6.1", "1.7.0", "1.7.2", "1.8.0", "1.9.0", "1.10.0rc1"] },
+    "https://pypi.org/pypi/scikit-learn/1.3.0/json": wheel("1.3.0", "cp312"),
+    "https://pypi.org/pypi/scikit-learn/1.6.1/json": wheel("1.6.1", "cp313"),
+    "https://pypi.org/pypi/scikit-learn/1.7.2/json": wheel("1.7.2", "cp314"),
+  };
+  const choice = (pkg: string, req: string, py: string) => releaseChoice(pkg, req, py, async (url) => pypi[url] ?? null);
+  const output = "sklearn.utils._param_validation.InvalidParameterError: The 'cv' parameter of CalibratedClassifierCV must be an int (10 times)";
+  const facts = await factsFor({ cause: "tests-fail", output, requirements: "pandas>=2.0\nscikit-learn>=1.3\n", py: "3.14" }, { choice, majors: async () => ["pandas"] });
+  assert.equal(facts.length, 1, "not the other open requirements, which are fine");
+  assert.match(facts[0], /`scikit-learn`.*installs 1\.9\.0 today.*1\.3, 1\.6, 1\.7, 1\.8, 1\.9, and 1\.7 is the oldest .* has to allow 1\.7/);
+  // A package that is pinned on purpose (beacon's pyarrow) isn't the one to move: the loose ones are.
+  const beacon = await factsFor({ cause: "tests-fail", output: "pyarrow.lib.ArrowNotImplementedError: Unsupported cast", requirements: "pandas>=2.0.0\npyarrow==23.0.1\n", py: "3.14" }, { choice, majors: async () => ["pandas (asks for >=2.0.0, installs 3.1.2)"] });
+  assert.match(beacon[0], /newer major version.*pandas/);
+});

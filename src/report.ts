@@ -80,6 +80,15 @@ const FIX_REASON: Record<string, string> = {
   'the fixed README hides its setup commands': "Tirion's fix hid the README's setup commands from the new hire",
 };
 
+/** Why there is no pull request yet, when the crew tried or wanted to try. */
+function fixReason(fix: any): string | undefined {
+  if (fix?.status === 'waiting') return "Tirion hasn't had its turn: the free model quota was used up at the time";
+  if (fix?.status !== 'needs-you') return undefined;
+  const tries = /^none of the (\d+) tries/.exec(String(fix.reason))?.[1];
+  if (tries) return tries === '1' ? "Tirion's fix did not get a fresh new hire all the way through" : `none of Tirion's ${tries} tries got a fresh new hire all the way through`;
+  return FIX_REASON[String(fix.reason)];
+}
+
 const GATE: Record<string, string> = {
   OK: 'SonarQube gate passed',
   ERROR: 'SonarQube gate failed: not ready',
@@ -176,7 +185,7 @@ export function buildMorningReport({ nightId, runsDir, workDir }: MorningReportI
         ? (w: string) => `setup failed on ${w}; the Mentor's reading: ${mentorCause}`
         : (w: string) => `setup failed on ${w} for a reason the rules don't know yet (the night log has the error)`);
     let line = describe(where);
-    const reason = first.fix?.status === 'needs-you' ? FIX_REASON[String(first.fix.reason)] : undefined;
+    const reason = fixReason(first.fix);
     if (reason) line += `; ${reason}`;
     if (v.noSetupSteps && cause !== 'no-setup-steps') line += '; the README also gives no commands to run';
     return line;

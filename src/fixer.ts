@@ -50,7 +50,7 @@ const defaultOps: FixOps = {
  */
 const CHECK = 2;
 /** Tirion sessions for one failure: two without progress end it, and never more than this many. */
-const MAX_ATTEMPTS = 4;
+const MAX_ATTEMPTS = 5;
 const FIXES_PER_REPO = 3;
 
 /** What to tell Tirion for each kind of failure the Mentor names. */
@@ -110,9 +110,9 @@ export function stepCheck(before: number, after: number): string | null {
   return null;
 }
 
-/** Models Tirion fixes with, in order (NIGHT_HIRE_FIX_MODELS overrides). */
+/** Models Tirion fixes with, in order (NIGHT_HIRE_FIX_MODELS overrides). Each has a free daily quota of its own. */
 export const fixModels = () =>
-  (process.env.NIGHT_HIRE_FIX_MODELS ?? "gemini-3.5-flash-lite,gemini-3.1-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
+  (process.env.NIGHT_HIRE_FIX_MODELS ?? "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3-flash-preview").split(",").map((m) => m.trim()).filter(Boolean);
 
 /** True when a model stopped on its free DAILY quota (a per-minute limit just waits and isn't this). */
 export function dailyQuotaUsedUp(text: string): boolean {
@@ -128,12 +128,17 @@ export function perMinuteWait(text: string): number | null {
   return Math.min(120, Math.ceil(m ? Number(m[1]) : 60) + 5);
 }
 
-const quotaFile = (nightId: string) => path.join(workDir, "fixes", `quota-${nightId}.json`);
-const modelUsedUp = (nightId: string, model: string) => ((loadJson(quotaFile(nightId), { usedUp: [] }) as any).usedUp as string[]).includes(model);
-function markModelUsedUp(nightId: string, model: string) {
-  const q = loadJson(quotaFile(nightId), { usedUp: [] }) as any;
-  if (!q.usedUp.includes(model)) saveJson(quotaFile(nightId), { usedUp: [...q.usedUp, model] });
-}
+/** True when the provider was too busy to answer (Tirion had already retried by itself). */
+export const overloaded = (text: string) => /high demand|overloaded|UNAVAILABLE|server error|\b50[023]\b/i.test(text);
+
+/**
+ * Models that take a break, and until when. Not for the whole night: on 23 Dec a model that had said "retry in 14 h"
+ * answered again after 3 hours.
+ */
+const restFile = (nightId: string) => path.join(workDir, "fixes", `quota-${nightId}.json`);
+const resting = (nightId: string, model: string) => (Number((loadJson(restFile(nightId), {}) as any)[model]) || 0) > Date.now();
+const rest = (nightId: string, model: string, minutes: number) =>
+  saveJson(restFile(nightId), { ...(loadJson(restFile(nightId), {}) as object), [model]: Date.now() + minutes * 60_000 });
 
 const explainRun = (repo: string, run: RunResult): Diagnosis =>
   diagnose({ repo, step: String(run.lastStep), stdoutTail: run.stdoutTail, stderrTail: run.stderrTail, errors: run.errors, timedOut: run.timedOut || run.exitCode === 124 });
@@ -142,7 +147,7 @@ const explainRun = (repo: string, run: RunResult): Diagnosis =>
 export const networkHiccup = (repo: string, run: RunResult): boolean => explainRun(repo, run).cause === "network";
 
 /** At most this many Tirion sessions per night, to stay inside the free model quota. */
-export const tirionBudget = () => Number(process.env.NIGHT_HIRE_TIRION_BUDGET ?? 14);
+export const tirionBudget = () => Number(process.env.NIGHT_HIRE_TIRION_BUDGET ?? 18);
 function takeTirionSession(nightId: string): boolean {
   const file = path.join(workDir, "fixes", `tirion-budget-${nightId}.json`);
   const used = Number((loadJson(file, { used: 0 }) as any).used) || 0;
@@ -152,6 +157,7 @@ function takeTirionSession(nightId: string): boolean {
 }
 
 const fixRecordPath = (fp: string) => path.join(workDir, "fixes", `${fp}.json`);
+const attemptsPath = (nightId: string) => path.join(workDir, "fixes", `attempts-${nightId}.json`);
 
 /** Our unmerged pull request that was proven on this image: until it is merged, the default branch fails the same way. */
 function openFixFor(repo: string, image: string): any {
@@ -200,6 +206,15 @@ function planAt(job: Job, rev: string): { plan: Plan; database: string } {
   return { plan: planSteps(readme, files, langOf(job.r.image)), database: postgresFor(readme, example ? fileAt(job, rev, example) : "") };
 }
 
+/** Facts about a failure on the branch as it is now, with the project's requirements files and the ones its steps install. */
+async function lookUp(job: Job, plan: Plan, cause: string, output: string): Promise<string[]> {
+  const files = Object.fromEntries(filesAt(job, "HEAD").filter((f) => /^requirements[\w.-]*\.txt$/.test(f)).map((f) => [f, fileAt(job, "HEAD", f)]));
+  const installed = plan.steps.flatMap((s) => [...s.command.matchAll(/(?:-r|--requirement)[\s=]+(?:\.\/)?(\S+)/g)].map((m) => m[1]));
+  const facts = await factsFor({ cause, output, requirements: files["requirements.txt"] ?? "", py: pythonOf(job.r.image), files, installed }, job.ops);
+  if (facts.length) job.log("FIX", `looked up for Tirion: ${facts.join("; ")}`);
+  return facts;
+}
+
 /** A brand-new new hire on one commit and one image, in a fresh copy. A dropped connection gets one more try. */
 async function newHire(job: Job, rev: string, image: string, label: string): Promise<{ run: RunResult; plan: Plan }> {
   const { plan, database } = planAt(job, rev);
@@ -238,10 +253,10 @@ async function withoutFix(job: Job, image: string): Promise<{ ok: boolean; left:
 const CONTINUE = "The limit has passed. Go on where you stopped, finish the change, then stop.";
 const NUDGE = "Nobody is awake to give that permission. You cannot run commands or reach the network here. Make the change by editing the files, then stop.";
 
-/** One Tirion session on the branch, carried over per-minute limits. Null when no model has free quota left today. */
+/** One Tirion session on the branch, carried over per-minute limits. Null when no model can take it right now. */
 async function askTirion(job: Job, task: string): Promise<RunTirionFixResult | null> {
   for (const model of fixModels()) {
-    if (modelUsedUp(job.nightId, model)) continue;
+    if (resting(job.nightId, model)) continue;
     const ask = (text: string, resume?: string) => job.ops.tirion({ worktreeDir: job.dir, task: text, timeoutSec: 1200, model, ...(resume ? { resume } : {}) });
     let t = await ask(task);
     let waits = 0;
@@ -262,20 +277,33 @@ async function askTirion(job: Job, task: string): Promise<RunTirionFixResult | n
       }
     }
     if (t.status !== "succeeded" && dailyQuotaUsedUp(t.stdoutTail)) {
-      markModelUsedUp(job.nightId, model);
+      rest(job.nightId, model, 120);
       job.log("FIX", `${model}'s free quota for today is used up; Tirion continues on the next model`);
-      continue;
+    } else if (t.status !== "succeeded" && overloaded(t.stdoutTail)) {
+      rest(job.nightId, model, 30);
+      job.log("FIX", `${model} is overloaded right now; Tirion continues on the next model`);
+    } else {
+      return t;
     }
-    return t;
   }
   return null;
 }
 
 const withoutKeys = (s: string) => s.replace(/(AQ\.|AIza|github_pat_|ghp_)[\w.-]+/g, "[key]");
 
+/** No free model right now: the fix waits for this repo's next check and doesn't count as tried. */
+function wait(job: Job): false {
+  job.log("FIX", `no free model can take ${job.fp} right now; it is tried again with this repo's next check`);
+  job.save({ status: "waiting", reason: "no free model quota at the time" });
+  const attempts: Record<string, number> = loadJson(attemptsPath(job.nightId), {});
+  saveJson(attemptsPath(job.nightId), { ...attempts, [job.r.repo]: Math.max(0, (attempts[job.r.repo] ?? 1) - 1) });
+  return false;
+}
+
 /** Tirion's turn: it edits the branch and the crew commits what it left. False when there is nothing to check. */
 async function edit(job: Job, attempt: number, task: string): Promise<boolean> {
   const { fp, r } = job;
+  if (fixModels().every((m) => resting(job.nightId, m))) return wait(job);
   if (!takeTirionSession(job.nightId)) {
     job.log("FIX", `Tirion's budget for tonight (${tirionBudget()} sessions) is used up; ${fp} goes to the morning report`);
     job.save({ status: "needs-you", reason: "Tirion budget for the night used up" });
@@ -284,11 +312,7 @@ async function edit(job: Job, attempt: number, task: string): Promise<boolean> {
   job.log("FIX", attempt === 1 ? `Tirion is fixing ${fp}: ${r.summary ?? r.cause}` : `Tirion gets another try at ${fp}, with what the last new hire hit`);
   const headBefore = git(job, "rev-parse", "HEAD").out.trim();
   const t = await askTirion(job, task);
-  if (!t) {
-    job.log("FIX", `every model's free quota for today is used up; ${fp} waits for the 1:30 PM IST reset`);
-    job.save({ status: "needs-you", reason: "model quota used up" });
-    return false;
-  }
+  if (!t) return wait(job);
   const said = withoutKeys(t.stdoutTail);
   job.save({ sessionId: t.sessionId, tirionStatus: t.status, attempt, tirionTail: said.slice(-800) });
   if (t.status !== "succeeded") {
@@ -376,8 +400,7 @@ function guard(job: Job): Verdict | null {
 async function feedbackFor(job: Job, plan: Plan, run: RunResult, d: Diagnosis, opening: string): Promise<string> {
   const command = plan.steps.find((s) => s.n === run.lastStep)?.command;
   const output = `${run.errors ?? ""}\n${run.stdoutTail}\n${run.stderrTail}`;
-  const facts = await factsFor({ cause: d.cause, output, requirements: fileAt(job, "HEAD", "requirements.txt"), py: pythonOf(job.r.image) }, job.ops);
-  if (facts.length) job.log("FIX", `looked up for Tirion: ${facts.join("; ")}`);
+  const facts = await lookUp(job, plan, d.cause, output);
   return [
     opening,
     `They stopped at setup step ${run.lastStep}${command ? `, \`${command}\`` : ""}. Diagnosis: ${d.cause}. ${d.summary}`,
@@ -462,10 +485,9 @@ function claim(r: CheckResult, nightId: string, log: Job["log"]): { fp: string; 
     log("SKIP", `fix ${fp} already ${record.status === "needs-you" ? "handed to you" : "verified in a dry run"}`);
     return null;
   }
-  const attemptsFile = path.join(workDir, "fixes", `attempts-${nightId}.json`);
-  const attempts: Record<string, number> = loadJson(attemptsFile, {});
+  const attempts: Record<string, number> = loadJson(attemptsPath(nightId), {});
   if ((attempts[r.repo] ?? 0) >= FIXES_PER_REPO) return null;
-  saveJson(attemptsFile, { ...attempts, [r.repo]: (attempts[r.repo] ?? 0) + 1 });
+  saveJson(attemptsPath(nightId), { ...attempts, [r.repo]: (attempts[r.repo] ?? 0) + 1 });
   return { fp, record };
 }
 
@@ -528,11 +550,11 @@ async function fixUntilProven(job: Job): Promise<Verdict | null> {
   };
   let feedback = "";
   let stuck = 0;
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS && stuck < 2; attempt++) {
+  let attempt = 1;
+  for (; attempt <= MAX_ATTEMPTS && stuck < 2; attempt++) {
     const alreadyDone = attempt === 1 && git(job, "log", "-1", "--format=%B").out.includes(`Night-Hire-Task: ${fp}`);
     if (!alreadyDone) {
-      const facts = attempt === 1 ? await factsFor({ cause: String(r.cause), output, requirements: fileAt(job, "HEAD", "requirements.txt"), py: pythonOf(r.image) }, job.ops) : [];
-      if (facts.length) job.log("FIX", `looked up for Tirion: ${facts.join("; ")}`);
+      const facts = attempt === 1 ? await lookUp(job, planAt(job, "HEAD").plan, String(r.cause), output) : [];
       if (!(await edit(job, attempt, fixTask(job.owner, r, attempt === 1 ? errTail : "", feedback, facts)))) return giveUp(job, null);
     }
     const verdict = await prove(job, attempt, reached);
@@ -545,7 +567,7 @@ async function fixUntilProven(job: Job): Promise<Verdict | null> {
     if (!verdict.progress) stuck++;
     feedback = verdict.feedback ?? "";
   }
-  return giveUp(job, "neither fix passed a fresh new hire");
+  return giveUp(job, `none of the ${attempt - 1} tries got a fresh new hire all the way through`);
 }
 
 /** Hands the failure to a person. An open pull request that no longer holds up gets a comment saying so. */
@@ -554,7 +576,7 @@ function giveUp(job: Job, reason: string | null): null {
     job.log("FIX", `${job.fp} goes to you: ${reason}`);
     job.save({ status: "needs-you", reason });
   }
-  if (job.record?.pr) {
+  if (job.record?.pr && process.env.NIGHT_HIRE_DRY_RUN !== "1") {
     job.save({ check: CHECK });
     const why = "Night Hire checked this pull request again with a stricter new hire (the app has to answer on a port, with a real PostgreSQL when the README asks for one) and it did not get all the way through. It is not ready: please don't merge it yet.";
     job.ops.sh(GH, ["pr", "comment", String(job.record.pr.number), "--repo", `${job.owner}/${job.r.repo}`, "--body", why], job.dir);
