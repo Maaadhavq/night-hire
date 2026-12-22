@@ -234,3 +234,69 @@
 2026-12-23 02:35:31 IST  STEP      sensor-data-pipeline      1/5         clone: d07700e
 2026-12-23 02:35:31 IST  STEP      sensor-data-pipeline      2/5         read: README.md (5194 chars); it asks for PostgreSQL (database sensor_db)
 2026-12-23 02:35:31 IST  STEP      sensor-data-pipeline      3/5         plan: 5 steps; findings: windows-only,docker-step-skipped,usage-examples-skipped
+2026-12-23 02:37:26 IST  STEP      sensor-data-pipeline      4/5         attempt on python:3.12-slim: failed at step 4 (exit 97) (with an empty PostgreSQL) in 112 s
+2026-12-23 02:37:26 IST  STEP      sensor-data-pipeline      5/5         diagnose: module-not-found (code)
+2026-12-23 02:37:26 IST  RESULT    sensor-data-pipeline      -           fail: module-not-found on python:3.12-slim
+2026-12-23 02:37:26 IST  SKIP      sensor-data-pipeline      -           fix a493b0e971b7 already open as PR #1
+2026-12-23 02:37:27 IST  STEP      beacon                    1/5         clone: da0cc13
+2026-12-23 02:37:27 IST  STEP      beacon                    2/5         read: README.md (13387 chars)
+2026-12-23 02:37:27 IST  STEP      beacon                    3/5         plan: 6 steps; findings: windows-only,docker-step-skipped
+2026-12-23 02:37:56 IST  STEP      beacon                    4/5         attempt on python:3.12-slim: failed at step 4 (exit 1) in 29 s
+2026-12-23 02:37:56 IST  STEP      beacon                    5/5         diagnose: tests-fail (code)
+2026-12-23 02:37:56 IST  RESULT    beacon                    -           fail: tests-fail on python:3.12-slim
+2026-12-23 02:37:56 IST  SKIP      beacon                    -           fix 78af0f406eb9 already open as PR #1
+2026-12-23 02:37:57 IST  STEP      sales-etl-pipeline        1/5         clone: ff3eee3
+2026-12-23 02:37:57 IST  STEP      sales-etl-pipeline        2/5         read: README.md (4190 chars)
+2026-12-23 02:37:57 IST  STEP      sales-etl-pipeline        3/5         plan: 5 steps; findings: windows-only
+2026-12-23 02:38:15 IST  STEP      sales-etl-pipeline        4/5         attempt on python:3.12-slim: passed in 18 s
+2026-12-23 02:38:15 IST  STEP      sales-etl-pipeline        5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 02:38:15 IST  RESULT    sales-etl-pipeline        -           pass on python:3.12-slim
+2026-12-23 02:38:16 IST  STEP      student-management-cli    1/5         clone: cbed8a7
+2026-12-23 02:38:16 IST  STEP      student-management-cli    2/5         read: README.md (427 chars)
+2026-12-23 02:38:16 IST  STEP      student-management-cli    3/5         plan: 1 steps
+2026-12-23 02:38:18 IST  STEP      student-management-cli    4/5         attempt on python:3.12-slim: passed (the app started and waited for keyboard input) in 2 s
+2026-12-23 02:38:18 IST  STEP      student-management-cli    5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 02:38:18 IST  RESULT    student-management-cli    -           pass on python:3.12-slim
+2026-12-23 02:38:19 IST  STEP      csv-to-json-converter     1/5         clone: 56d5510
+2026-12-23 02:38:19 IST  STEP      csv-to-json-converter     2/5         read: README.md (409 chars)
+2026-12-23 02:38:19 IST  STEP      csv-to-json-converter     3/5         plan: 1 steps; findings: usage-examples-skipped
+2026-12-23 02:38:23 IST  STEP      csv-to-json-converter     4/5         attempt on python:3.12-slim: passed in 4 s
+2026-12-23 02:38:23 IST  STEP      csv-to-json-converter     5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 02:38:23 IST  RESULT    csv-to-json-converter     -           pass on python:3.12-slim
+2026-12-23 02:38:24 IST  STEP      job-finder                1/5         clone: 86aa222
+2026-12-23 02:38:24 IST  STEP      job-finder                2/5         read: README.md (19860 chars)
+2026-12-23 02:38:24 IST  STEP      job-finder                3/5         plan: 1 steps; findings: windows-only,usage-examples-skipped
+2026-12-23 02:38:43 IST  STEP      job-finder                4/5         attempt on python:3.12-slim: passed, the app answered on port 8501 in 19 s
+2026-12-23 02:38:43 IST  STEP      job-finder                5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 02:38:43 IST  RESULT    job-finder                -           pass on python:3.12-slim
+2026-12-23 02:38:46 IST  STEP      PAD-peripheral-artery-disease-detection  1/5         clone: e19d851
+2026-12-23 02:38:46 IST  STEP      PAD-peripheral-artery-disease-detection  2/5         read: README.md (20782 chars)
+2026-12-23 02:38:46 IST  STEP      PAD-peripheral-artery-disease-detection  3/5         plan: 5 steps; findings: local-model-step-skipped,usage-examples-skipped
+2026-12-23 02:39:05 IST  STEP      PAD-peripheral-artery-disease-detection  4/5         attempt on python:3.12-slim: failed at step 2 (exit 4) in 19 s
+2026-12-23 02:39:05 IST  STEP      PAD-peripheral-artery-disease-detection  5/5         diagnose: missing-system-library (doc)
+2026-12-23 02:39:05 IST  RESULT    PAD-peripheral-artery-disease-detection  -           fail: missing-system-library on python:3.12-slim
+2026-12-23 02:39:07 IST  FIX       PAD-peripheral-artery-disease-detection  -           looked up for Tirion: `libgomp.so.1` is in the Debian and Ubuntu package `libgomp1`
+2026-12-23 02:39:07 IST  FIX       PAD-peripheral-artery-disease-detection  -           no free model can take d9cac499ff32 right now; it is tried again with this repo's next check
+2026-12-23 02:39:08 IST  STEP      linguistic-alpha          1/5         clone: 7511c67
+2026-12-23 02:39:08 IST  STEP      linguistic-alpha          2/5         read: README.md (2456 chars)
+2026-12-23 02:39:08 IST  STEP      linguistic-alpha          3/5         plan: 4 steps; findings: needs-secret
+2026-12-23 02:39:58 IST  STEP      linguistic-alpha          4/5         attempt on python:3.12-slim: passed, the app answered on port 8501 in 49 s
+2026-12-23 02:39:58 IST  STEP      linguistic-alpha          5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 02:39:58 IST  RESULT    linguistic-alpha          -           pass on python:3.12-slim
+2026-12-23 02:40:00 IST  STEP      onlabel                   1/5         clone: 3188b75
+2026-12-23 02:40:00 IST  STEP      onlabel                   2/5         read: README.md (13921 chars)
+2026-12-23 02:40:00 IST  STEP      onlabel                   3/5         plan: 6 steps, after pip install -q uv; findings: other-language-step-skipped,docker-step-skipped,usage-examples-skipped
+2026-12-23 02:40:12 IST  STEP      onlabel                   4/5         attempt on python:3.12-slim: passed, the app answered on port 8060 in 11 s
+2026-12-23 02:40:12 IST  STEP      onlabel                   5/5         diagnose: nothing to diagnose, setup passed
+2026-12-23 02:40:12 IST  RESULT    onlabel                   -           pass on python:3.12-slim
+2026-12-23 02:40:13 IST  STEP      mandate-retry-sequencer   1/5         clone: 9b830cc
+2026-12-23 02:40:13 IST  STEP      mandate-retry-sequencer   2/5         read: README.md (9798 chars)
+2026-12-23 02:40:13 IST  STEP      mandate-retry-sequencer   3/5         plan: 5 steps, after pip install -q uv; findings: windows-only,other-language-step-skipped,usage-examples-skipped
+2026-12-23 02:40:40 IST  STEP      mandate-retry-sequencer   4/5         attempt on python:3.12-slim: failed at step 5 (exit 1) in 27 s
+2026-12-23 02:40:40 IST  STEP      mandate-retry-sequencer   5/5         diagnose: missing-system-library (doc)
+2026-12-23 02:40:40 IST  RESULT    mandate-retry-sequencer   -           fail: missing-system-library on python:3.12-slim
+2026-12-23 02:40:41 IST  FIX       mandate-retry-sequencer   -           looked up for Tirion: `libgomp.so.1` is in the Debian and Ubuntu package `libgomp1`
+2026-12-23 02:40:41 IST  FIX       mandate-retry-sequencer   -           no free model can take e85d98d56a4f right now; it is tried again with this repo's next check
+2026-12-23 02:40:41 IST  WAIT      -                         -           round 1 done (39 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 02:50 IST
+2026-12-23 02:51:46 IST  WAIT      -                         -           round 2 done (0 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 03:01 IST
+2026-12-23 03:02:35 IST  WAIT      -                         -           round 3 done (0 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 03:12 IST
