@@ -25,28 +25,29 @@ test('buildMorningReport builds markdown and html correctly', () => {
   // Create results:
   // 1. One pass on all Python versions (e.g. job-finder)
   const res1 = {
-    runId: 'run-1',
+    runId: `${nightId}-job-finder-3.12`,
     repo: 'job-finder',
-    image: '3.12',
+    image: 'docker.io/library/python:3.12-slim',
     status: 'pass',
     durationMs: 120000,
     findings: []
   };
   const res1b = {
-    runId: 'run-1b',
+    runId: `${nightId}-job-finder-3.13`,
     repo: 'job-finder',
-    image: '3.13',
+    image: 'docker.io/library/python:3.13-slim',
     status: 'pass',
     durationMs: 140000,
     findings: []
   };
   // 2. One fail with no-wheel-for-python (e.g. beacon)
   const res2 = {
-    runId: 'run-2',
+    runId: `${nightId}-beacon-3.14`,
     repo: 'beacon',
     image: '3.14',
     status: 'fail',
     cause: 'no-wheel-for-python',
+    summary: 'raised the pydantic pin',
     durationMs: 660000, // 11 min (slowest setup PAD or beacon)
     findings: [],
     pr: { url: 'https://github.com/...', number: 12 },
@@ -54,7 +55,7 @@ test('buildMorningReport builds markdown and html correctly', () => {
   };
   // 3. One need you (e.g. openpath or employee-management-api)
   const res3 = {
-    runId: 'run-3',
+    runId: `${nightId}-employee-management-api-3.14`,
     repo: 'employee-management-api',
     image: '3.14',
     status: 'fail',
@@ -72,10 +73,13 @@ test('buildMorningReport builds markdown and html correctly', () => {
   assert.ok(report.markdown.includes('1 yes · 1 fixed tonight · 1 need you'));
   assert.ok(report.markdown.includes('The process was killed'));
   assert.ok(report.markdown.includes('worked'));
+  assert.ok(report.markdown.includes('job-finder (Python 3.12, Python 3.13)'), 'versions are short and listed once');
+  assert.ok(report.markdown.includes('raised the pydantic pin on 3.14'), 'the fixed line uses the real fix, not a canned one');
+  assert.ok(!report.markdown.includes('Raised the pin.'));
 
   // Check HTML escaping of repo name with special chars
   const resSpecial = {
-    runId: 'run-4',
+    runId: `${nightId}-special-3.14`,
     repo: 'repo & <tag>',
     image: '3.14',
     status: 'fail',
@@ -85,7 +89,10 @@ test('buildMorningReport builds markdown and html correctly', () => {
   };
   fs.writeFileSync(path.join(workDir, 'results', 'special.json'), JSON.stringify(resSpecial));
 
+  // A result from another night must not count.
+  fs.writeFileSync(path.join(workDir, 'results', 'old.json'), JSON.stringify({ runId: 'night-20251221-0700-old-3.14', repo: 'old-repo', image: '3.14', status: 'fail', cause: 'network', findings: [] }));
   const report2 = buildMorningReport({ nightId, runsDir, workDir });
+  assert.ok(!report2.markdown.includes('old-repo'));
   assert.ok(report2.html.includes('repo &amp; &lt;tag&gt;'));
   assert.ok(fs.existsSync(path.join(runsDir, nightId, 'morning-report.md')));
   assert.ok(fs.existsSync(path.join(runsDir, nightId, 'morning-report.html')));

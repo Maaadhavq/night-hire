@@ -65,6 +65,7 @@ export async function runTirionFix(options: RunTirionFixOptions): Promise<RunTir
 
     let cmdExec = command;
     let cmdArgs: string[] = [
+      "--mode", "build",
       "--prompt", task,
       "--prompt-permission-mode", "fail-on-ask",
       "--build-provider-profile", "google",
@@ -113,7 +114,8 @@ export async function runTirionFix(options: RunTirionFixOptions): Promise<RunTir
     const finalStatus = statusMap[resultStatus] ?? "failed";
 
     const stdout = finishedSession.result?.stdout ?? "";
-    const stdoutTail = stdout.slice(-1000);
+    // Keep the end of everything Tirion said, errors included, so a stop can be explained in the night log.
+    const stdoutTail = `${stdout}\n${finishedSession.result?.stderr ?? ""}\n${finishedSession.error ?? ""}`.trim().slice(-1500);
 
     const outputText = stdout + (finishedSession.result?.stderr ?? "") + (finishedSession.error ?? "");
     const match = outputText.match(/sess_[a-z0-9]+/);

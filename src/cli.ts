@@ -1,7 +1,8 @@
-// Night Hire command line: shift, note, report.
+// Night Hire command line: shift, note, report, verify, replay.
 import { runsDir, workDir } from "./paths.js";
 import { loadJson } from "./state.js";
-import { openNightLog } from "./log.js";
+import path from "node:path";
+import { openNightLog, verifyChain } from "./log.js";
 import { runShift, shiftStatePath } from "./shift.js";
 import { buildMorningReport } from "./report.js";
 
@@ -13,6 +14,11 @@ function arg(name: string, fallback?: string): string | undefined {
 const command = process.argv[2];
 
 async function main() {
+  if (command === "replay") {
+    const { runReplay } = await import("./replay.js");
+    await runReplay();
+    return;
+  }
   if (command === "shift") {
     const hours = Number(arg("hours", "6.5"));
     const mode = (arg("mode", "fix") as "check" | "fix") ?? "fix";
@@ -26,7 +32,12 @@ async function main() {
         onFailure = undefined; // fix mode not built yet: the shift still checks
       }
     }
-    const r = await runShift({ hours, mode, onFailure });
+    const r = await runShift({
+      hours, mode, onFailure,
+      // Tests shorten these; the night uses the defaults (look every 10 min, re-check after 2 h).
+      watchMinutes: Number(process.env.NIGHT_HIRE_WATCH_MIN) || undefined,
+      recheckHours: Number(process.env.NIGHT_HIRE_RECHECK_HOURS) || undefined,
+    });
     console.log(`shift ${r.nightId}: ${r.checks} checks`);
     return;
   }
@@ -47,7 +58,17 @@ async function main() {
     console.log(out.markdown);
     return;
   }
-  console.log("usage: tsx src/cli.ts shift [--hours 6.5] [--mode fix|check] | note <KIND> <message> | report [--night <id>]");
+  if (command === "verify") {
+    // Check the night's hash chain: every event in events.jsonl carries the SHA-256 of the line before it.
+    const shift = loadJson(shiftStatePath(), null);
+    const nightId = arg("night") ?? shift?.nightId;
+    if (!nightId) throw new Error("no night to verify");
+    const r = verifyChain(path.join(runsDir, nightId, "events.jsonl"));
+    console.log(r.ok ? `${nightId}: hash chain intact (${r.lines} events)` : `${nightId}: hash chain BROKEN at event ${r.brokenAt}`);
+    if (!r.ok) process.exitCode = 2;
+    return;
+  }
+  console.log("usage: tsx src/cli.ts shift [--hours 6.5] [--mode fix|check] | note <KIND> <message> | report [--night <id>] | verify [--night <id>] | replay");
 }
 
 main().catch((err) => {

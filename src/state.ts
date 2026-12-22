@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export function saveJson(filePath: string, value: any) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmpPath = filePath + '.tmp';
   fs.writeFileSync(tmpPath, JSON.stringify(value, null, 2));
   fs.renameSync(tmpPath, filePath);
