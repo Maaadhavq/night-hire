@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
+import { inShell } from "./helpers/shell.js";
 import { failedStep, toShellScript } from "../src/readme/script.js";
 import type { Step } from "../src/readme/types.js";
 
@@ -37,12 +38,11 @@ test("the step it stopped at is the last one that began", () => {
   assert.deepEqual([failedStep("::step 0::\n::step 1::\nx\n::step 12::\nboom"), failedStep("nothing")], [12, 0]);
 });
 
-// The script looks at every port of the machine and writes to /tmp, so this runs in turns with other copies of the repository.
-const TURNS = fs.existsSync("/usr/bin/flock") ? ["/usr/bin/flock", "-o", "/tmp/night-hire-port-tests.lock", "bash"] : ["bash"];
 const linux = { skip: process.platform === "linux" ? false : "the script runs in Linux containers" };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nh-script-"));
 const PORT = 30_000 + (process.pid % 10_000);
-const run = (...steps: Step[]) => spawnSync(TURNS[0], [...TURNS.slice(1), "-c", toShellScript(steps)], { cwd: dir, encoding: "utf8", timeout: 100_000, env: { ...process.env, NH_SERVER_WAIT: "4", NH_SCRIPT_WAIT: "2" } });
+const env = { NH_SERVER_WAIT: "4", NH_SCRIPT_WAIT: "2" };
+const run = (...steps: Step[]) => inShell(toShellScript(steps), { env, cwd: dir });
 const alive = (name: string) => spawnSync("pgrep", ["-f", path.join(dir, name)], { encoding: "utf8" }).stdout.trim() !== "";
 const program = (name: string, text: string) => { fs.writeFileSync(path.join(dir, name), text); return `python3 ${path.join(dir, name)}`; };
 test.after(() => { spawnSync("pkill", ["-9", "-f", dir]); });
@@ -72,10 +72,8 @@ test("a server that crashes ends with its own exit code and the end of its outpu
 });
 
 test("a port that was open before is no answer: a server that never listens fails when its time is up", linux, () => {
-  const before = spawn("python3", ["-m", "http.server", `${PORT + 1}`, "--bind", "127.0.0.1", "--directory", dir], { stdio: "ignore" });
-  spawnSync("sleep", ["1"]);
-  const r = run(step(3, program("hang.py", 'import time\nprint("still thinking", flush=True)\ntime.sleep(600)\n'), server));
-  before.kill("SIGKILL");
+  const before = `python3 -m http.server ${PORT + 1} --bind 127.0.0.1 --directory ${dir} > /dev/null 2>&1 &\nsleep 1`;
+  const r = inShell(toShellScript([step(3, program("hang.py", 'import time\nprint("still thinking", flush=True)\ntime.sleep(600)\n'), server)]), { env, cwd: dir, before });
   assert.equal(r.status, 97, r.stdout + r.stderr);
   assert.match(r.stdout, /::step 3:: the app never started listening \(waited 4 s\)/);
   assert.match(r.stdout, /still thinking/);
