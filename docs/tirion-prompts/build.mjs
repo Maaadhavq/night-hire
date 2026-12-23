@@ -161,7 +161,8 @@ async function tirion(state, text) {
   const small = SMALL ? ["--instructions-file", path.join(INBOX, "instructions.md")] : [];
   const began = Date.now();
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", providerOf(state.model),
-    "--build-base-model", state.model.replace(/^[a-z_]+\//, ""), ...(/^(gemma|ollama\/)/.test(state.model) ? [] : ["--reasoning-effort", EFFORT]), "--no-subagents", "--no-memory-auto-save", "--max-model-requests", String(state.requests ?? 16), ...small,
+    "--build-base-model", state.model.replace(/^[a-z_]+\//, ""), ...(/^(gemma|ollama\/)/.test(state.model) ? [] : ["--reasoning-effort", EFFORT]),
+    ...(providerOf(state.model) === "ollama" ? ["--max-output-tokens", "2500"] : []), "--no-subagents", "--no-memory-auto-save", "--max-model-requests", String(state.requests ?? 16), ...small,
     ...tools.flatMap((t) => ["--allow-tool", t]), "-C", REPO], 2400,
     (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, state.patience ?? 200);
   const out = clean(r.out);
@@ -348,6 +349,9 @@ async function buildInSteps(state, hint, wrong, finish) {
     } else if (hint) { // the reviewer's corrections, one session each
       for (const words of hint.split(/\n-{3,}\n/)) if (!(await step(MODELS, (m) => repairText(task, wrong, words.trim(), m), ["read_slice", "apply_patch"], 3))) return false;
       hint = undefined;
+    } else if (touched() && providerOf(MODELS[0]) === "ollama") { // it can make an exact correction, not find one
+      say(`${task.id} is still red: the reviewer says what to change`);
+      return false;
     } else if (wrong || !touched()) {
       const now = wrong;
       if (!(await step(MODELS, (m) => repairText(task, now, undefined, m), ["read_slice", "apply_patch", "write_file"], 8))) return false;
