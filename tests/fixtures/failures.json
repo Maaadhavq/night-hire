@@ -1,0 +1,141 @@
+[
+ {
+  "project": "employee-management-api",
+  "step": "1",
+  "stdoutTail": "::step 1::\n  Preparing metadata (pyproject.toml): finished with status 'error'",
+  "stderrTail": "  error: subprocess-exited-with-error\n  ╰─> [6 lines of output]\n  note: This error originates from a subprocess, and is likely not a problem with pip.\nerror: metadata-generation-failed\n× Encountered error while generating package metadata.\n╰─> pydantic-core",
+  "errors": "error: subprocess-exited-with-error\nerror: metadata-generation-failed",
+  "want": {
+   "cause": "no-wheel-for-python",
+   "fixKind": "code",
+   "fingerprint": "645ae5943422",
+   "summary": "A pinned version of pydantic-core has no ready-made build for this Python."
+  }
+ },
+ {
+  "project": "inventory-management-api",
+  "step": "1",
+  "stdoutTail": "::step 1::\n  Getting requirements to build wheel: finished with status 'error'",
+  "stderrTail": "  error: subprocess-exited-with-error\n  ╰─> [21 lines of output]\n      Error: pg_config executable not found.\n      pg_config is required to build psycopg2 from source.  Please add the directory\n      containing pg_config to the $PATH or specify the full executable path with the\n          python setup.py build_ext --pg-config /path/to/pg_config build ...",
+  "errors": "error: subprocess-exited-with-error\nError: pg_config executable not found.",
+  "want": {
+   "cause": "no-wheel-for-python",
+   "fixKind": "code",
+   "fingerprint": "290ee049b7ce",
+   "summary": "A pinned package has no ready-made build for this Python."
+  }
+ },
+ {
+  "project": "sensor-data-pipeline",
+  "step": "2",
+  "stdoutTail": "::step 1::\n::step 2::\n  Preparing metadata (pyproject.toml): finished with status 'error'",
+  "stderrTail": "  error: subprocess-exited-with-error\n  ╰─> [6 lines of output]\n  note: This error originates from a subprocess, and is likely not a problem with pip.\nerror: metadata-generation-failed\n× Encountered error while generating package metadata.\n╰─> pydantic-core",
+  "errors": "error: subprocess-exited-with-error\nerror: metadata-generation-failed",
+  "want": {
+   "cause": "no-wheel-for-python",
+   "fixKind": "code",
+   "fingerprint": "188aa121ecec",
+   "summary": "A pinned version of pydantic-core has no ready-made build for this Python."
+  }
+ },
+ {
+  "project": "beacon",
+  "step": "3",
+  "stdoutTail": "::step 1::\n::step 2::\n::step 3::\n  Preparing metadata (pyproject.toml): finished with status 'error'",
+  "stderrTail": "  error: subprocess-exited-with-error\n  ╰─> [6 lines of output]\n  note: This error originates from a subprocess, and is likely not a problem with pip.\nerror: metadata-generation-failed\n× Encountered error while generating package metadata.\n╰─> pydantic-core",
+  "errors": "error: subprocess-exited-with-error\nerror: metadata-generation-failed",
+  "want": {
+   "cause": "no-wheel-for-python",
+   "fixKind": "code",
+   "fingerprint": "8ec43b44c1a6",
+   "summary": "A pinned version of pydantic-core has no ready-made build for this Python."
+  }
+ },
+ {
+  "project": "got-quiz-app",
+  "step": "0",
+  "noInstructions": true,
+  "want": {
+   "cause": "no-setup-steps",
+   "fixKind": "doc",
+   "fingerprint": "2e482903541c",
+   "summary": "The README never says how to install or run the project."
+  }
+ },
+ {
+  "project": "code-Tracker",
+  "step": "0",
+  "noInstructions": true,
+  "want": {
+   "cause": "no-setup-steps",
+   "fixKind": "doc",
+   "fingerprint": "86a05e8a2927",
+   "summary": "The README never says how to install or run the project."
+  }
+ },
+ {
+  "project": "employee-management-api",
+  "step": "3",
+  "stdoutTail": "::step 2::\n::step 3::\n::step 3:: the app never started listening (waited 90 s)\n    self.loaded_app = import_from_string(self.app)\n  File \"/usr/local/lib/python3.12/site-packages/uvicorn/importer.py\", line 22, in import_from_string\n  File \"/usr/local/lib/python3.12/site-packages/uvicorn/importer.py\", line 19, in import_from_string",
+  "stderrTail": "",
+  "errors": "ModuleNotFoundError: No module named 'psycopg'",
+  "want": {
+   "cause": "module-not-found",
+   "fixKind": "code",
+   "fingerprint": "92382105a468",
+   "summary": "The code imports `psycopg`, which the project's requirements don't install."
+  }
+ },
+ {
+  "project": "sensor-data-pipeline",
+  "step": "4",
+  "stdoutTail": "::step 3::\n::step 4::\n::step 4:: the app never started listening (waited 90 s)\n    self.loaded_app = import_from_string(self.app)\n  File \"/work/.venv/lib/python3.12/site-packages/uvicorn/importer.py\", line 22, in import_from_string\n  File \"/work/.venv/lib/python3.12/site-packages/uvicorn/importer.py\", line 19, in import_from_string",
+  "stderrTail": "",
+  "errors": "ModuleNotFoundError: No module named 'psycopg'",
+  "want": {
+   "cause": "module-not-found",
+   "fixKind": "code",
+   "fingerprint": "a493b0e971b7",
+   "summary": "The code imports `psycopg`, which the project's requirements don't install."
+  }
+ },
+ {
+  "project": "beacon",
+  "step": "4",
+  "stdoutTail": "ERROR tests/test_api.py::test_a_blocked_readout_returns_200_not_an_error_status\nERROR tests/test_api.py::test_the_blocked_page_shows_no_effect_sizes - pyarro...\nERROR tests/test_api.py::test_mde_refuses_to_guess_a_baseline_for_a_blocked_experiment\nERROR tests/test_api.py::test_the_html_readout_renders_the_metric_table - pya...\nERROR tests/test_api.py::test_the_page_is_self_contained - pyarrow.lib.ArrowT...\nERROR tests/test_api.py::test_the_page_styles_both_colour_schemes - pyarrow.l...\n35 failed, 158 passed, 5 deselected, 1 warning, 21 errors in 6.81s",
+  "stderrTail": "",
+  "errors": "pyarrow.lib.ArrowTypeError: Unable to merge: Field experiment_id has incompatible types: large_string vs dictionary<values=string, indices=int32, ordered=0> (55 times)\nAssertionError: DataFrame are different",
+  "want": {
+   "cause": "tests-fail",
+   "fixKind": "code",
+   "fingerprint": "78af0f406eb9",
+   "summary": "Setup works, but the README's own test command fails on a clean machine (35 failed, 158 passed, 5 deselected, 1 warning, 21 errors). The most frequent error: pyarrow.lib.ArrowTypeError: Unable to merge: Field experiment_id has incompatible types: large_string vs dictionary<values=string, indices=int32, ordered=0> (55 times)"
+  }
+ },
+ {
+  "project": "PAD-peripheral-artery-disease-detection",
+  "step": "2",
+  "stdoutTail": "::step 2::",
+  "stderrTail": "ImportError while loading conftest '/work/tests/conftest.py'.\n    from pad.config import FEATURE_COLUMNS\n    import lightgbm as lgb  # noqa: F401  (import order matters; see docstring)\n    from .basic import Booster, Dataset, EvalResult, Sequence, register_logger\n    from .libpath import _LIB  # isort: skip\nE   OSError: libgomp.so.1: cannot open shared object file: No such file or directory",
+  "errors": "OSError: libgomp.so.1: cannot open shared object file: No such file or directory",
+  "want": {
+   "cause": "missing-system-library",
+   "fixKind": "doc",
+   "fingerprint": "d9cac499ff32",
+   "summary": "Setup needs the system library `libgomp.so.1`, which a clean machine doesn't have."
+  }
+ },
+ {
+  "project": "mandate-retry-sequencer",
+  "step": "5",
+  "stdoutTail": "FAILED backend/tests/test_ablate.py::test_an_empty_cache_delta_is_reported_as_not_a_finding\nFAILED backend/tests/test_e2e.py::test_same_seed_reproduces_identical_totals\nFAILED backend/tests/test_e2e.py::test_a_different_seed_changes_the_outcome\nFAILED backend/tests/test_e2e.py::test_batch_run_returns_a_real_recovered_figure\nFAILED backend/tests/test_e2e.py::test_response_still_matches_the_frozen_shape\nFAILED backend/tests/test_explain.py::test_explain_endpoint_returns_a_record",
+  "stderrTail": "warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.\n         If the cache and target directories are on different filesystems, hardlinking may not be supported.\n         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.",
+  "errors": "OSError: libgomp.so.1: cannot open shared object file: No such file or directory (49 times)\nAssertionError: Traceback (most recent call last): (2 times)\n+  where 1 = CompletedProcess(args=['/work/.venv/bin/python', '-m', 'backend.scripts.ablate', '--cache-dir', '/tmp/pytest-of-root/p...        ^^^^^^^^^^^^^^^^^^^^^^^^^\\nOSError: libgomp.so.1: cannot open shared object file: No such file or \n+  where 1 = CompletedProcess(args=['/work/.venv/bin/python', '-m', 'backend.scripts.train_scorer', '--data-dir', '/tmp/pytest-of-r...        ^^^^^^^^^^^^^^^^^^^^^^^^^\\nOSError: libgomp.so.1: cannot open shared object file: No such file or ",
+  "want": {
+   "cause": "missing-system-library",
+   "fixKind": "doc",
+   "fingerprint": "e85d98d56a4f",
+   "summary": "Setup needs the system library `libgomp.so.1`, which a clean machine doesn't have."
+  }
+ }
+]
