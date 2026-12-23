@@ -8,6 +8,11 @@ export function fixModels(): string[] {
   return raw.split(",").map(s => s.trim()).filter(Boolean);
 }
 
+/** A model on this computer makes the change it is told, but it can't work one out: no first tickets for it. */
+export function canDesign(model: string): boolean {
+  return !model.includes("/") || model.startsWith("google/");
+}
+
 export function dailyQuotaUsedUp(text: string): boolean {
   const lower = text.toLowerCase();
   const hasQuota = lower.includes("resource_exhausted") || lower.includes("exceeded your current quota") || lower.includes("quota exceeded");

@@ -353,6 +353,7 @@ const pageFor = (task, file) => pageOf(task).split(/\n(?=## )/).filter((s) => !t
 function fileText(task, file, hint, model) {
   const parts = [pageFor(task, file), ...(hint ? [`A hint from the reviewer: ${hint}`] : [])];
   const begin = `## Begin\n\nThis step writes one file of the task: ${file}, complete, with write_file. ${task.writes.length > 1 ? `The other file${task.writes.length > 2 ? "s" : ""} (${task.writes.filter((f) => f !== file).join(", ")}) get${task.writes.length > 2 ? "" : "s"} a step of its own.` : ""} Then stop.`;
+  if (hint?.includes("\n```")) return [hint, begin].join("\n\n"); // the review gives the whole text: nothing else is needed
   return [...parts, "## Files you need", ...filesFor(task, room(model) - parts.join("").length - begin.length - 200), begin].join("\n\n");
 }
 function repairText(task, wrong, hint, model) {
