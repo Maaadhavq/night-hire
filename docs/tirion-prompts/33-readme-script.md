@@ -1,5 +1,5 @@
 Build `src/readme/script.ts` (the plan as a bash script for the container), then replace the old `src/readme.ts` with a short file that only re-exports the new parts.
-Read `src/readme/types.ts`, `src/podman.ts` (how it reads the script's output) and `tests/container-script.test.ts` (it runs the script in a real shell).
+`tests/readme-script.test.ts` runs the script in a real shell. `src/podman.ts` reads its output later: the `::step` and `::ready::` lines are for it.
 
 ## `src/readme/script.ts`
 
@@ -25,4 +25,4 @@ Read `src/readme/types.ts`, `src/podman.ts` (how it reads the script's output) a
 A comment that says what the reader does, and re-exports: the types `Finding`, `Lang`, `Step`; `coreCommand`, `splitComment`, `stripPrompt`, `translateWindows`; `prose`; `extractSetupScript`; `postgresFor`, `prerequisites`; `failedStep`,
 `toShellScript`. Everything that imports from `./readme.js` keeps working.
 
-Tests: `node --import tsx --test tests/readme*.test.ts tests/container-script.test.ts tests/new-hire-cases.test.ts`
+Tests: `node --import tsx --test --test-timeout=60000 tests/readme-script.test.ts`, then `node --import tsx --test tests/readme*.test.ts tests/container-script.test.ts tests/new-hire-cases.test.ts`
