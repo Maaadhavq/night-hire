@@ -101,6 +101,8 @@ function exportsOf(file) {
   }
   return out.join("\n");
 }
+/** Types and tests of one task in one command, so that they cost one request. */
+const oneCheck = (task) => `npx tsc -p . --noEmit; node --import tsx --test ${(task.tests.length ? task.tests : ["*.test.ts"]).map(testPath).join(" ")}`;
 function promptFor(task, hint) {
   const files = [...(task.reads ?? []), ...task.tests.map(testPath), ...(task.brings ?? []).filter((b) => b.endsWith(".ts")).map(testPath)];
   const block = (title, text) => `### ${title}\n\`\`\`\n${text.trimEnd()}\n\`\`\``;
@@ -112,10 +114,11 @@ function promptFor(task, hint) {
     ...(hint ? [`A hint from the reviewer: ${hint}`] : []),
     "## Files you need",
     ...shown,
-    // A small model follows the end of a long message best, and every look around sends all of it again: that eats the free tokens per minute.
-    task.edits
-      ? "## Begin\n\nYou have about 12 tool calls for all of this. Spend none on reading or searching: everything above is current and complete. Your first tool call makes the first edit."
-      : `## Begin\n\nYou have about 12 tool calls for all of this: one to write each file, the others to run the tests and to correct. Spend none on reading or searching: everything above is current and complete, and older versions in this repository differ from the task on purpose. Your first tool call writes ${task.writes.find((f) => !fs.existsSync(path.join(REPO, f))) ?? task.writes[0]}, complete.`,
+    // A small model follows the end of a long message best. Every answer of the model is one of its free requests of the day, and sends all of this again.
+    `## Begin\n\nEvery answer of yours is one request, and the free requests of the day are nearly used up: plan for about six. ${task.edits
+      ? `1: read_slice of ${task.writes.join(" and ")}, because apply_patch asks for it. 2: all edits, in one answer. 3`
+      : `1: write ${task.writes.join(" and ")}, complete, in one answer. 2`}: \`${oneCheck(task)}\`, as one command. Then correct what fails, and the same command again. `
+      + "No answer goes into reading or searching: everything above is current and complete, and older versions in this repository differ from the task on purpose. No `git status`, no diff, no summary: stop when the command passes.",
   ].join("\n\n");
 }
 
@@ -142,8 +145,8 @@ async function tirion(state, text) {
   const how = state.session ? ["--resume", state.session] : ["--mode", "build"];
   const began = Date.now();
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", "google",
-    "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "60",
-    ...["grep", "glob", "list_dir"].flatMap((t) => ["--deny-tool", t]), "-C", REPO], 2400, // the message holds all the files it needs
+    "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "16",
+    ...["grep", "glob", "list_dir", "definition_search"].flatMap((t) => ["--deny-tool", t]), "-C", REPO], 2400, // the message holds all the files it needs
     (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, 200);
   const out = clean(r.out);
   state.session = /sess_[a-z0-9]+/.exec(out)?.[0] ?? state.session;
