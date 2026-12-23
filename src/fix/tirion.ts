@@ -79,7 +79,9 @@ async function runSession(job: Job, model: string, task: string) {
   let nudges = 0;
   while (t.status !== "succeeded" && t.sessionId.startsWith("sess_")) {
     const wait = perMinuteWait(t.stdoutTail);
-    if (wait !== null && waits < 8) {
+    // A whole new minute and not one step: the request is bigger than the limit, and waiting does not change that
+    const stuck = waits > 0 && t.stdoutTail.includes("no tool calls");
+    if (wait !== null && waits < 8 && !stuck) {
       waits++;
       job.log("FIX", `${model}'s per-minute limit: waiting ${wait} s, then the same Tirion session goes on`);
       await job.ops.sleep(wait * 1000);
@@ -108,6 +110,9 @@ async function tryModels(job: Job, task: string) {
     } else if (t.status !== "succeeded" && overloaded(t.stdoutTail)) {
       rest(nightId, model, 30);
       job.log("FIX", `${model} is overloaded right now; Tirion continues on the next model`);
+    } else if (t.status !== "succeeded" && perMinuteWait(t.stdoutTail) !== null) {
+      rest(nightId, model, 30);
+      job.log("FIX", `${model} stays at its per-minute limit; Tirion continues on the next model`);
     } else {
       return t;
     }
