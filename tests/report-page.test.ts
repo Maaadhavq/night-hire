@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import { readNight } from "../src/report/night.js";
 import { page } from "../src/report/page.js";
 import { buildMorningReport } from "../src/report.js";
@@ -73,4 +74,15 @@ test("both forms are written next to the night's log", () => {
   const out = buildMorningReport(n.input);
   assert.equal(fs.readFileSync(n.file("morning-report.md"), "utf8"), out.markdown);
   assert.equal(fs.readFileSync(n.file("morning-report.html"), "utf8"), out.html);
+});
+
+test("a night that ran on another computer: its log is here, what its checks found is not, and the letter from that morning stays", () => {
+  const n = busyNight();
+  const { markdown } = buildMorningReport(n.input);
+  const elsewhere = { ...n.input, workDir: path.join(n.input.workDir, "another-computer") };
+  assert.throws(() => buildMorningReport(elsewhere), (e: Error) => e.message.includes(`${n.input.nightId} ran on another computer`) && e.message.includes(path.join(n.input.runsDir, n.input.nightId)));
+  assert.equal(fs.readFileSync(n.file("morning-report.md"), "utf8"), markdown, "nothing was written over it");
+  const quiet = nightOnDisk();
+  quiet.event(0, "START", null, "started");
+  assert.match(buildMorningReport(quiet.input).markdown, /Good morning/, "a night without a single check still gets its letter");
 });
