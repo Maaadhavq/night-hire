@@ -11,7 +11,9 @@ import { extractSetupScript, toShellScript } from "../src/readme.js";
 import { createPodman, errorCollector, outcome } from "../src/podman.js";
 
 // The script looks at every port of the machine and writes to /tmp, so runs of this file in other copies of the repository take turns.
-const TURNS = fs.existsSync("/usr/bin/flock") ? ["/usr/bin/flock", "/tmp/night-hire-port-tests.lock", "bash"] : ["bash"];
+const TURNS = fs.existsSync("/usr/bin/flock") ? ["/usr/bin/flock", "-o", "/tmp/night-hire-port-tests.lock", "bash"] : ["bash"];
+const PORT = 20_000 + (process.pid % 10_000);
+test.after(() => { spawnSync("/usr/bin/pkill", ["-9", "-f", `http.server ${PORT}`]); }); // nothing stays behind
 const linux = { skip: process.platform === "linux" ? false : "the script runs in Linux containers" };
 
 const sh = (...lines: string[]) => {
@@ -20,9 +22,9 @@ const sh = (...lines: string[]) => {
 };
 
 test("a server passes once it really listens, and the script says on which port", linux, () => {
-  const r = sh("python3 -m http.server 18765 --bind 127.0.0.1");
+  const r = sh(`python3 -m http.server ${PORT} --bind 127.0.0.1`);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /::ready:: the app answered on port 18765/);
+  assert.match(r.stdout, new RegExp(`::ready:: the app answered on port ${PORT}`));
 });
 
 test("a server that crashes fails with its own exit code and output", linux, () => {
