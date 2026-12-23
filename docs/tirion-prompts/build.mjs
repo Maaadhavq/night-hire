@@ -58,7 +58,7 @@ const run = (cmd, args, seconds, live, idle = seconds) => new Promise((done) => 
     if (!live) return;
     const lines = (rest + d).split("\n");
     rest = lines.pop();
-    lines.forEach(live);
+    for (const line of lines) live(line);
   };
   child.stdout.on("data", keep);
   child.stderr.on("data", keep);
@@ -403,6 +403,7 @@ async function buildInSteps(state, hint, wrong, finish) {
 async function build(task, hint) {
   const subject = title(task);
   if (done().includes(subject)) { say(`${task.id} is built already`); return true; }
+  if (SMALL && !hint && isLocal(MODELS[0])) hint = task.hint; // SonarQube's findings, one session each
   if (SMALL) task.files = { ...task.files, "instructions.md": path.join("docs", "tirion-prompts", "instructions.md") };
   bring(task);
   for (const m of STRONG) if (!MODELS.includes(m) && order.includes(m)) order.splice(order.indexOf(m), 1); // they helped with the task before
@@ -478,7 +479,8 @@ async function sonarFindings(pr) {
   const issues = (await ask(`issues/search?componentKeys=${PROJECT}&pullRequest=${pr}&resolved=false&ps=300`)).issues ?? [];
   const hotspots = (await ask(`hotspots/search?projectKey=${PROJECT}&pullRequest=${pr}&status=TO_REVIEW&ps=300`)).hotspots ?? [];
   return [...issues, ...hotspots].map((i) => ({ file: i.component.split(":")[1], line: i.line ?? 1, rule: (i.rule ?? i.ruleKey).split(":").pop(), message: i.message }))
-    .filter((i) => /^(src|bin)\//.test(i.file)).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+    .filter((i) => /^(src|bin)\//.test(i.file)).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)
+    .filter((i, k, all) => all.findIndex((o) => o.file === i.file && o.line === i.line && o.rule === i.rule) === k); // twice on one line is one repair
 }
 /** The findings as tasks for Tirion: file by file, and not more than six in one task when a file allows it. */
 function sonarTasks(pr, found) {
@@ -491,18 +493,26 @@ function sonarTasks(pr, found) {
   return parts.map((part, k) => {
     const n = first + k, spec = `sonarqube-${n}.md`, files = [...new Set(part.map((i) => i.file))], names = files.map((f) => path.basename(f));
     const advice = [...new Set(part.map((i) => ADVICE[i.rule]).filter(Boolean))];
+    const lineOf = (i) => (fs.readFileSync(path.join(REPO, i.file), "utf8").split("\n")[i.line - 1] ?? "").trim().slice(0, 300);
     const text = [`SonarQube reads every pull request of this repository. On pull request #${pr} it found ${part.length === 1 ? "this problem" : `these ${part.length} problems`}.`,
       "Correct each one at its cause, without changing what the code does. Never silence a rule. Change only what a finding needs: small edits, not a rewrite.",
-      part.map((i) => `- \`${i.file}\` line ${i.line}: ${i.message} (${i.rule})\n  \`${(fs.readFileSync(path.join(REPO, i.file), "utf8").split("\n")[i.line - 1] ?? "").trim().slice(0, 300)}\``).join("\n"),
+      part.map((i) => `- \`${i.file}\` line ${i.line}: ${i.message} (${i.rule})\n  \`${lineOf(i)}\``).join("\n"),
       ...(advice.length ? [advice.join("\n\n")] : []),
       "Tests: `node --import tsx --test tests/*.test.ts`"].join("\n\n");
     fs.writeFileSync(path.join(INBOX, spec), `${text}\n`);
-    return { id: `S${n}`, spec, what: `what SonarQube found on pull request #${pr} in ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`, writes: files, reads: files, tests: [], edits: true };
+    return { id: `S${n}`, spec, what: `what SonarQube found on pull request #${pr} in ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`, writes: files, reads: files, tests: [], edits: true, hint: part.map((i) => `In \`${i.file}\`, SonarQube found on line ${i.line}: ${i.message} (${i.rule})${ADVICE[i.rule] ? `\n${ADVICE[i.rule]}` : ""}\nThe line is:\n${lineOf(i)}\nOne correction, one operation: replace exactly this line by one that does the same without the problem. Nothing else changes.`).join("\n---\n") };
   });
 }
 
-const tasks = trackFile === "sonarqube" ? sonarTasks(arg("pr"), await sonarFindings(arg("pr"))) : JSON.parse(fs.readFileSync(path.join(INBOX, trackFile), "utf8"));
-if (process.argv.includes("--dry")) { console.log(tasks.map((t) => `${JSON.stringify(t)}\n${fs.readFileSync(path.join(INBOX, t.spec), "utf8")}`).join("\n")); process.exit(0); }
+/** The list of tasks with this name in the inbox. */
+function tasksOf(name) {
+  const list = fs.readdirSync(INBOX).find((f) => f === name && f.endsWith(".json"));
+  if (!list) throw new Error("there is no such list of tasks");
+  return JSON.parse(fs.readFileSync(path.join(INBOX, list), "utf8"));
+}
+const PR = String(Number.parseInt(arg("pr") ?? "", 10));
+const tasks = trackFile === "sonarqube" ? sonarTasks(PR, await sonarFindings(PR)) : tasksOf(trackFile);
+if (process.argv.includes("--dry")) { say(`${tasks.length} task(s), their pages are in the inbox`); process.exit(0); }
 const from = arg("only") ?? arg("from");
 const start = from ? tasks.findIndex((t) => t.id === from) : 0;
 if (start < 0) throw new Error(`no task ${from} in ${trackFile}`);
