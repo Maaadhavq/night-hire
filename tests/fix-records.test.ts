@@ -27,6 +27,7 @@ test("a new failure is taken on, three per repo and night", () => {
   assert.equal(r.countFix(NIGHT, "shop", 0), 3);
   assert.equal(r.countFix(NIGHT, "shop", -1), 2, "a fix that waits gives its place back");
   assert.equal(r.countFix(NIGHT, "nobody", -1), 0, "never below zero");
+  assert.equal(loadJson(file(`attempts-${NIGHT}.json`), {}).shop, 2, "the count lies next to the records, not in the night's public folder");
 });
 
 test("a failure with an open pull request is left alone", () => {
