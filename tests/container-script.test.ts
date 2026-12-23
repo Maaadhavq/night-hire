@@ -3,26 +3,35 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { extractSetupScript, toShellScript } from "../src/readme.js";
 import { createPodman, errorCollector, outcome } from "../src/podman.js";
 
-const sh = (...lines: string[]) =>
-  spawnSync("bash", ["-c", toShellScript(extractSetupScript(["```bash", ...lines, "```"].join("\n")).steps)], { encoding: "utf8", timeout: 60_000, env: { ...process.env, NH_SERVER_WAIT: "4", NH_SCRIPT_WAIT: "3" } });
+// The script looks at every port of the machine, so runs of this file in other copies of the repository take turns.
+const TURNS = fs.existsSync("/usr/bin/flock") ? ["/usr/bin/flock", path.join(os.tmpdir(), "night-hire-port-tests.lock"), "bash"] : ["bash"];
+const linux = { skip: process.platform === "linux" ? false : "the script runs in Linux containers" };
 
-test("a server passes once it really listens, and the script says on which port", () => {
+const sh = (...lines: string[]) => {
+  const script = toShellScript(extractSetupScript(["```bash", ...lines, "```"].join("\n")).steps);
+  return spawnSync(TURNS[0], [...TURNS.slice(1), "-c", script], { encoding: "utf8", timeout: 120_000, env: { ...process.env, NH_SERVER_WAIT: "4", NH_SCRIPT_WAIT: "3" } });
+};
+
+test("a server passes once it really listens, and the script says on which port", linux, () => {
   const r = sh("python3 -m http.server 18765 --bind 127.0.0.1");
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /::ready:: the app answered on port 18765/);
 });
 
-test("a server that crashes fails with its own exit code and output", () => {
+test("a server that crashes fails with its own exit code and output", linux, () => {
   const r = sh("python3 -m uvicorn_that_does_not_exist app:app");
   assert.notEqual(r.status, 0);
   assert.match(r.stdout, /No module named/);
 });
 
-test("a server that hangs without listening fails; a script may finish or keep running", () => {
+test("a server that hangs without listening fails; a script may finish or keep running", linux, () => {
   const hang = sh("export X=1", "flask run --help-me-hang");
   assert.notEqual(hang.status, 0, "flask is not installed here: it fails at once with its own error");
   const done = sh("python3 -c.py");

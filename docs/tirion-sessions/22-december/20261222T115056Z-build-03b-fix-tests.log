@@ -1,0 +1,159 @@
+tirion: session sess_194c404a53747627
+tool: list_dir · .
+tool: read_slice · package.json
+tool: list_dir · tests
+tool: read_slice · tests/podman.test.ts
+tool: read_slice · tests/readme.test.ts
+tool: apply_patch · package.json
+tool: write_file · tests/podman.test.ts
+tool: write_file · tests/readme.test.ts
+tool: list_dir · src
+tool: read_slice · src/podman.ts
+tool: apply_patch · src/podman.ts
+tool: read_slice · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts · failed: exit 1
+tirion: provider retry 1 · rate limited · retrying in 19s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: read_slice · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/podman.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts · failed: exit 1
+tool: apply_patch · src/readme.ts
+tool: read_slice · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts · failed: exit 1
+tool: read_slice · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tirion: provider retry 1 · rate limited · retrying in 29s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: apply_patch · src/readme.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts · failed: exit 1
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tirion: provider retry 1 · rate limited · retrying in 15s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: read_slice · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts · failed: exit 1
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tirion: provider retry 1 · rate limited · retrying in 32s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tirion: provider retry 1 · rate limited · retrying in 42s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: read_slice · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tirion: provider retry 1 · rate limited · retrying in 43s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tirion: provider retry 1 · rate limited · retrying in 45s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts · failed: exit 1
+tool: read_slice · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts · failed: exit 1
+tool: apply_patch · src/readme.ts
+tirion: provider retry 1 · rate limited · retrying in 38s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: read_slice · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts · failed: exit 1
+tool: apply_patch · src/readme.ts
+tool: read_slice · src/readme.ts
+tirion: provider retry 1 · rate limited · retrying in 36s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: shell · grep -n "processCommand" src/readme.ts
+tool: apply_patch · src/readme.ts
+tirion: provider retry 1 · rate limited · retrying in 30s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts · failed: exit 1
+tool: read_slice · src/readme.ts
+tirion: provider retry 1 · rate limited · retrying in 27s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tirion: provider retry 1 · rate limited · retrying in 15s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts · failed: exit 1
+tool: read_slice · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · tests/readme.test.ts
+tirion: provider retry 1 · rate limited · retrying in 49s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts · failed: exit 1
+tool: read_slice · tests/readme.test.ts
+tool: apply_patch · src/readme.ts
+tool: read_slice · src/readme.ts
+tirion: provider retry 1 · rate limited · retrying in 43s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: apply_patch · src/readme.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts · failed: exit 1
+tool: read_slice · src/readme.ts
+tirion: provider retry 1 · rate limited · retrying in 50s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+context: compacted from 47,897 to 10,377 tokens (−78%) · 167 items dropped · compaction 1
+tool: read_slice · tests/podman.test.ts
+tool: read_slice · src/podman.ts
+tool: apply_patch · src/podman.ts
+tool: apply_patch · src/podman.ts
+tirion: provider retry 1 · rate limited · retrying in 5s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: apply_patch · tests/podman.test.ts
+tool: apply_patch · tests/podman.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts · failed: exit 1
+tool: apply_patch · src/readme.ts
+tool: read_slice · tests/readme.test.ts
+tool: apply_patch · tests/readme.test.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: read_slice · src/readme.ts
+tool: apply_patch · tests/readme.test.ts
+tool: apply_patch · tests/readme.test.ts · failed: search text was not found
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/*.test.ts · failed: exit 1
+tirion: provider retry 1 · rate limited · retrying in 20s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tirion: provider retry 1 · rate limited · retrying in 12s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tool: apply_patch · src/readme.ts
+tirion: provider retry 1 · stream reconnect · retrying in 0s
+tool: apply_patch · src/readme.ts
+
+warning: terminated; stopping after the current step, and retained background work gets one bounded grace to stop its own child processes; send the signal again to exit now, keeping only the last committed session state

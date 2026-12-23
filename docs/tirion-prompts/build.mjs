@@ -1,0 +1,259 @@
+#!/usr/bin/env node
+// Hands the task files in this folder to Tirion, one at a time, and checks what it built: types, the task's own tests, then
+// all tests. Red: the same Tirion session gets the output back. Green: one commit with the session's id. It only touches the
+// files a task names. Written by Claude Code; it holds no product code.
+//
+//   node docs/tirion-prompts/build.mjs tasks-a.json [--from 22] [--only 22] [--hint "…"] [--model gemini-3.1-flash-lite]
+//   node docs/tirion-prompts/build.mjs sonarqube --pr 5 [--dry]     what SonarQube found on a pull request, as a task for Tirion
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawn, spawnSync } from "node:child_process";
+
+const arg = (name) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined; };
+const REPO = process.cwd();
+const INBOX = process.env.NH_INBOX ?? path.join(REPO, "docs", "tirion-prompts"); // tasks, and tests that are not in the repo yet
+const TESTS_FROM = process.env.NH_TESTS ?? path.join(REPO, "tests");
+const MODELS = (process.env.NH_BUILD_MODELS ?? "gemini-3.5-flash-lite,gemini-3.1-flash-lite").split(",");
+const EFFORT = process.env.NH_BUILD_EFFORT ?? "medium";
+const ROUNDS = Number(process.env.NH_BUILD_ROUNDS ?? 5);
+const SECOND = Number(process.env.NH_BUILD_SECOND_MS ?? 1000); // the rehearsal makes waiting short
+const trackFile = process.argv[2];
+const work = path.join(os.homedir(), ".night-hire", "build", path.basename(REPO));
+fs.mkdirSync(work, { recursive: true });
+
+function say(text) {
+  const time = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(11, 19);
+  const line = `${time} ${text}`;
+  console.log(line);
+  fs.appendFileSync(path.join(work, "build.log"), `${line}\n`);
+}
+const sleep = (seconds) => new Promise((done) => setTimeout(done, seconds * SECOND));
+const git = (...args) => { const r = spawnSync("git", args, { cwd: REPO, encoding: "utf8" }); return { code: r.status, out: `${r.stdout}${r.stderr}` }; };
+function commit(paths, subject, body) {
+  git("add", "-A", "--", ...paths);
+  if (git("diff", "--cached", "--quiet").code === 0) return false;
+  const r = git("commit", "-q", "-m", subject, "-m", body);
+  if (r.code !== 0) throw new Error(`commit failed: ${r.out}`);
+  return true;
+}
+/** Runs a program and keeps the end of everything it prints. `live` hears every line at once. */
+const run = (cmd, args, seconds, live) => new Promise((done) => {
+  const child = spawn(cmd, args, { cwd: REPO, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  let out = "", rest = "";
+  const keep = (d) => {
+    out = (out + d).slice(-400_000);
+    if (!live) return;
+    const lines = (rest + d).split("\n");
+    rest = lines.pop();
+    lines.forEach(live);
+  };
+  child.stdout.on("data", keep);
+  child.stderr.on("data", keep);
+  const timer = setTimeout(() => { out += "\n(stopped: out of time)"; try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ } }, seconds * 1000);
+  child.on("close", (code) => { clearTimeout(timer); done({ code: code ?? 1, out }); });
+  child.on("error", (e) => { clearTimeout(timer); done({ code: 1, out: String(e) }); });
+});
+
+// ---------------------------------------------------------------- the task
+
+const testPath = (t) => path.join("tests", t);
+const done = () => git("log", "--format=%s", "-300").out.split("\n");
+/** Puts the task and its tests into the repo, as a commit of their own: the tests are red until Tirion has done its part. */
+function bring(task) {
+  const copy = (from, to) => { if (path.resolve(from) !== path.resolve(REPO, to)) fs.cpSync(from, path.join(REPO, to), { recursive: true }); };
+  const spec = path.join("docs", "tirion-prompts", task.spec);
+  copy(path.join(INBOX, task.spec), spec);
+  for (const t of [...task.tests, ...(task.brings ?? [])]) copy(path.join(TESTS_FROM, t), testPath(t));
+  for (const [from, to] of Object.entries(task.files ?? {})) copy(path.join(INBOX, from), to);
+  const subject = `Task ${task.id} for Tirion, with its tests: ${task.what}`;
+  const removes = (done().includes(subject) ? [] : task.removes ?? []).filter((f) => fs.existsSync(path.join(REPO, f))); // Tirion writes these from the task, not from the old version
+  for (const f of removes) fs.rmSync(path.join(REPO, f));
+  const paths = [spec, ...[...task.tests, ...(task.brings ?? [])].map(testPath), ...Object.values(task.files ?? {}), ...removes];
+  if (commit(paths, subject, `Written by Claude Code. The tests fail until Tirion has built this.${removes.length ? `\nTakes out the old ${removes.join(", ")}.` : ""}`)) say(`${task.id} task and tests committed`);
+}
+/** A file without its bodies: what it exports, with the comment above each. Enough to use it, and short. */
+function exportsOf(file) {
+  const lines = fs.readFileSync(path.join(REPO, file), "utf8").split("\n");
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].startsWith("export ")) continue;
+    if (/^(\/\/|\/\*\*.*\*\/)/.test(lines[i - 1] ?? "")) out.push(lines[i - 1]);
+    const block = /^export (interface|type|class|enum)\b/.test(lines[i]) && !/[;}]\s*$/.test(lines[i]);
+    if (block) while (i < lines.length && !/^\}|;\s*$/.test(lines[i]) || /^\s/.test(lines[i] ?? "")) out.push(lines[i++]);
+    out.push(block ? lines[i] : lines[i].replace(/\s*\{\s*$/, " { … }").slice(0, 400));
+  }
+  return out.join("\n");
+}
+function promptFor(task, hint) {
+  const files = [...(task.reads ?? []), ...task.tests.map(testPath), ...(task.brings ?? []).filter((b) => b.endsWith(".ts")).map(testPath)];
+  const block = (title, text) => `### ${title}\n\`\`\`\n${text.trimEnd()}\n\`\`\``;
+  const shown = [...files.map((f) => block(f, fs.readFileSync(path.join(REPO, f), "utf8"))), ...(task.api ?? []).map((f) => block(`${f} (only what it exports)`, exportsOf(f)))];
+  return [
+    fs.readFileSync(path.join(REPO, "docs", "tirion-prompts", task.spec), "utf8").trim(),
+    `Files you write: ${task.writes.join(", ")}`,
+    "How to work: write each file whole, in one go. Then run the types and the tests, and correct what fails. The rules for this repository are in AGENTS.md. The files you need are below, so don't search for them; read others only when something is missing.",
+    ...(hint ? [`A hint from the reviewer: ${hint}`] : []),
+    "## Files you need",
+    ...shown,
+  ].join("\n\n");
+}
+
+// ---------------------------------------------------------------- Tirion
+
+const usedUp = (s) => /RESOURCE_EXHAUSTED|exceeded your current quota|quota exceeded/i.test(s) && /per ?day|retry in \d+h|limit: (500|1000|1500|20)\b/i.test(s) && !/per ?minute/i.test(s);
+function minuteLimit(s) {
+  if (usedUp(s) || !/RESOURCE_EXHAUSTED|exceeded your current quota|rate limit|\b429\b/i.test(s)) return null;
+  const m = /(?:wait|retry in) (\d+)(?:\.\d+)?s/i.exec(s);
+  return Math.min(120, Number(m?.[1] ?? 60) + 5);
+}
+const busy = (s) => !/RESOURCE_EXHAUSTED/i.test(s) && /high demand|overloaded|UNAVAILABLE|server error|\b50[023]\b/i.test(s);
+const clean = (s) => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/(AQ\.|AIza|github_pat_|ghp_)[\w.-]+/g, "[key]").replaceAll(os.homedir(), "~");
+
+async function tirion(state, text) {
+  const how = state.session ? ["--resume", state.session] : ["--mode", "build"];
+  const began = Date.now();
+  const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", "google",
+    "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "60", "-C", REPO], 2400,
+    (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); });
+  const out = clean(r.out);
+  state.session = /sess_[a-z0-9]+/.exec(out)?.[0] ?? state.session;
+  state.said += `\n===== ${new Date().toISOString()} ${state.model}\n----- to Tirion\n${text.length > 3000 ? `${text.slice(0, 3000)}\n[… ${text.length - 3000} more characters: the files named in the task]` : text}\n----- from Tirion\n${out.trim()}\n`;
+  const calls = /(\d+) tool calls?/.exec(out)?.[1] ?? "?";
+  say(`${state.task.id} Tirion ${r.code === 0 ? "finished" : `stopped (exit ${r.code})`} after ${Math.round((Date.now() - began) / 1000)} s, ${calls} tool calls, ${state.model}, ${state.session}`);
+  return { ok: r.code === 0, tail: out.slice(-2500) };
+}
+
+/** Keeps one Tirion session going over limits and permission questions. False: no free model is left. */
+async function work_on(state, text) {
+  let said = text, waits = 0, nudges = 0, retries = 0;
+  for (;;) {
+    const t = await tirion(state, said);
+    if (t.ok) return true;
+    const wait = minuteLimit(t.tail);
+    if (usedUp(t.tail)) {
+      state.models.shift();
+      if (state.models.length === 0) { say(`${state.task.id} no free model is left for today`); return false; }
+      say(`${state.task.id} ${state.model}'s free quota for today is used up; a new session goes on with ${state.models[0]}`);
+      Object.assign(state, { model: state.models[0], session: null });
+      said = `${state.prompt}\n\nAn earlier session was cut off by a quota. Files of this task that are already there are its work: read them first and go on from there.`;
+    } else if (wait !== null && waits++ < 25) {
+      say(`${state.task.id} per-minute limit: waiting ${wait} s`);
+      await sleep(wait);
+      said = state.session ? "The limit has passed. Go on where you stopped." : said;
+    } else if (/requested permission|denied under fail-on-ask/i.test(t.tail) && nudges++ < 5) {
+      const what = /permission: ([^\n]+)/.exec(t.tail)?.[1] ?? "that";
+      say(`${state.task.id} permission refused: ${what.slice(0, 140)}`);
+      said = `Not allowed: ${what}. Stay inside this folder, without the network and without installing anything. Everything you need is in the task. Go on where you stopped.`;
+    } else if (busy(t.tail) && retries++ < 8) {
+      say(`${state.task.id} the model is overloaded: trying again in a minute`);
+      await sleep(60);
+      said = state.session ? "The model was overloaded. Go on where you stopped." : said;
+    } else return true; // whatever it was, the checks below decide
+  }
+}
+
+// ---------------------------------------------------------------- the checks
+
+/** Takes back changes to files the task doesn't name. */
+function tidy(task) {
+  const changed = git("status", "--porcelain", "-uall").out.split("\n").filter(Boolean).map((l) => l.slice(3).replaceAll('"', "").split(" -> ").pop());
+  const foreign = changed.filter((f) => !task.writes.includes(f) && !f.startsWith("node_modules") && !f.startsWith(".tirion"));
+  for (const f of foreign) {
+    if (git("ls-files", "--error-unmatch", "--", f).code === 0) git("checkout", "-q", "HEAD", "--", f);
+    else fs.rmSync(path.join(REPO, f), { force: true });
+  }
+  if (foreign.length) say(`${task.id} took back changes to ${foreign.join(", ")}`);
+  return foreign;
+}
+const testRun = (files) => run("node", ["--import", "tsx", "--test", "--test-reporter=spec", ...files], 240);
+function failures(out) {
+  const at = out.indexOf("failing tests:");
+  const lines = (at < 0 ? out.slice(-6000) : out.slice(at)).split("\n").filter((l) => !/^\s+at |node:internal|generatedMessage|^\s*$/.test(l)).map((l) => l.slice(0, 400));
+  return lines.join("\n").slice(0, 7000);
+}
+/** Null when everything is green, else what is wrong, in words for Tirion. */
+async function check(task) {
+  const missing = task.writes.filter((f) => !fs.existsSync(path.join(REPO, f)));
+  if (missing.length) return `These files are still missing: ${missing.join(", ")}. Write them.`;
+  const own = task.run ?? task.tests.map(testPath);
+  const [types, tests] = await Promise.all([run("npx", ["tsc", "-p", ".", "--noEmit"], 120), own.length ? testRun(own) : { code: 0, out: "" }]);
+  const wrong = [];
+  if (types.code !== 0) wrong.push(`\`npx tsc -p . --noEmit\` says:\n${types.out.trim().split("\n").slice(0, 40).join("\n")}`);
+  if (tests.code !== 0) wrong.push(`\`node --import tsx --test ${own.join(" ")}\` fails:\n${failures(tests.out)}`);
+  if (wrong.length === 0) {
+    const all = fs.readdirSync(path.join(REPO, "tests")).filter((f) => f.endsWith(".test.ts")).map(testPath);
+    const halves = [all.filter((_, i) => i % 2 === 0), all.filter((_, i) => i % 2 === 1)];
+    const results = await Promise.all(halves.map(testRun));
+    const red = results.filter((r) => r.code !== 0);
+    if (red.length) wrong.push(`Your task's own tests pass, but other tests in this repository fail now:\n${red.map((r) => failures(r.out)).join("\n").slice(0, 7000)}`);
+  }
+  return wrong.length ? wrong.join("\n\n") : null;
+}
+
+// ---------------------------------------------------------------- one task
+
+async function build(task, hint) {
+  const subject = `Tirion: ${task.what} (task ${task.id})`;
+  if (done().includes(subject)) { say(`${task.id} is built already`); return true; }
+  bring(task);
+  const already = git("status", "--porcelain", "-uall", "--", ...task.writes).out.trim();
+  const models = [...new Set([arg("model") ?? MODELS[0], ...MODELS])];
+  const state = { task, models, model: models[0], session: null, said: "", prompt: promptFor(task, hint) };
+  say(`${task.id} ${task.what}: ${state.prompt.length} characters for Tirion, ${state.model}`);
+  let text = already ? `${state.prompt}\n\nFiles of this task that are already there are from an earlier session: read them first and go on from there.` : state.prompt;
+  for (let round = 1; round <= ROUNDS; round++) {
+    if (!(await work_on(state, text))) return false;
+    const foreign = tidy(task);
+    const wrong = await check(task);
+    fs.writeFileSync(path.join(work, `${task.id}.log`), state.said);
+    if (!wrong) {
+      const log = path.join("docs", "tirion-sessions", `${task.spec.replace(/\.md$/, "")}.log`);
+      fs.mkdirSync(path.join(REPO, path.dirname(log)), { recursive: true });
+      fs.writeFileSync(path.join(REPO, log), state.said.trimStart());
+      commit([...task.writes, log], subject, `Task: docs/tirion-prompts/${task.spec}\nTirion session: ${state.session}\nModel: ${state.model}\nRounds: ${round}`);
+      say(`${task.id} GREEN after ${round} round(s): committed ${git("log", "-1", "--format=%h").out.trim()}`);
+      return true;
+    }
+    say(`${task.id} round ${round} is red: ${wrong.split("\n").find((l) => /error TS|✖ (?!failing)|missing/.test(l))?.trim().slice(0, 170) ?? wrong.slice(0, 170)}`);
+    const back = foreign.length ? `I took back your changes to ${foreign.join(", ")}: this task doesn't name them.\n\n` : "";
+    text = `${back}${wrong}\n\nCorrect this in ${task.writes.join(", ")}. If one function is wrong in several places, write it again from the task instead of patching it. Never change a test. Then run the checks yourself.`;
+  }
+  say(`${task.id} STILL RED after ${ROUNDS} rounds: stopping here for a review`);
+  return false;
+}
+
+// ---------------------------------------------------------------- SonarQube
+
+const SONAR = "https://sonarcloud.io/api", PROJECT = "Maaadhavq_night-hire";
+const ask = async (query) => (await fetch(`${SONAR}/${query}`, { signal: AbortSignal.timeout(20_000) })).json();
+/** Waits until SonarQube has read the last commit of the pull request, then turns what it found in our code into a task. */
+async function sonarTask(pr) {
+  const head = git("rev-parse", "HEAD").out.trim();
+  for (let i = 0; ; i++) {
+    const seen = (await ask(`project_pull_requests/list?project=${PROJECT}`)).pullRequests?.find((p) => p.key === pr);
+    if (seen?.commit?.sha === head || process.argv.includes("--dry")) { say(`SonarQube on pull request #${pr}: gate ${seen?.status?.qualityGateStatus}, ${seen?.status?.codeSmells} code smells, ${seen?.status?.bugs} bugs`); break; }
+    if (i === 45) throw new Error("SonarQube has not read the last commit after 15 minutes");
+    await sleep(20);
+  }
+  const found = (await ask(`issues/search?componentKeys=${PROJECT}&pullRequest=${pr}&resolved=false&ps=300`)).issues
+    .map((i) => ({ file: i.component.split(":")[1], line: i.line ?? 1, rule: i.rule, message: i.message })).filter((i) => /^(src|bin)\//.test(i.file)).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+  if (found.length === 0) return null;
+  const n = done().filter((l) => l.startsWith("Tirion: what SonarQube found")).length + 1, spec = `sonarqube-${n}.md`;
+  const text = [`SonarQube reads every pull request of this repository. On pull request #${pr} it found ${found.length} problem(s) in the code.`,
+    "Correct each one at its cause, without changing what the code does. Never silence a rule. Change only what a finding needs: small edits, not a rewrite.",
+    found.map((i) => `- \`${i.file}\` line ${i.line}: ${i.message} (${i.rule})\n  \`${(fs.readFileSync(path.join(REPO, i.file), "utf8").split("\n")[i.line - 1] ?? "").trim().slice(0, 300)}\``).join("\n"),
+    "Tests: `node --import tsx --test tests/*.test.ts`"].join("\n\n");
+  fs.writeFileSync(path.join(INBOX, spec), `${text}\n`);
+  const files = [...new Set(found.map((i) => i.file))];
+  return { id: `S${n}`, spec, what: `what SonarQube found on pull request #${pr}`, writes: files, reads: files, tests: [] };
+}
+
+const tasks = trackFile === "sonarqube" ? [await sonarTask(arg("pr"))].filter(Boolean) : JSON.parse(fs.readFileSync(path.join(INBOX, trackFile), "utf8"));
+if (process.argv.includes("--dry")) { console.log(tasks.map((t) => `${JSON.stringify(t)}\n${fs.readFileSync(path.join(INBOX, t.spec), "utf8")}`).join("\n")); process.exit(0); }
+const from = arg("only") ?? arg("from");
+const start = from ? tasks.findIndex((t) => t.id === from) : 0;
+if (start < 0) throw new Error(`no task ${from} in ${trackFile}`);
+const todo = arg("only") ? [tasks[start]] : tasks.slice(start);
+for (const [i, task] of todo.entries()) if (!(await build(task, i === 0 ? arg("hint") : undefined))) process.exit(3);
+say(`all ${todo.length} task(s) of ${trackFile} are built`);
