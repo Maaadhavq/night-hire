@@ -188,6 +188,18 @@ const order = [...new Set([arg("model") ?? MODELS[0], ...MODELS])];
 const gone = new Set(); // used up for today
 const helpers = () => STRONG.filter((m) => !order.includes(m) && !gone.has(m));
 /** Keeps one Tirion session going over limits and permission questions. False: no free model is left. */
+/** A tiny question first: a model that is overloaded refuses it at once, and the real request isn't wasted. */
+async function answers(model) {
+  const body = JSON.stringify({ contents: [{ parts: [{ text: "Say yes." }] }], generationConfig: { maxOutputTokens: 8 } });
+  const headers = { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" };
+  for (let n = 0; n < 90; n++) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    const status = await fetch(url, { method: "POST", headers, body, signal: AbortSignal.timeout(20_000) }).then((r) => r.status, () => 0);
+    if (status === 200) return;
+    if (n === 0) say(`${model} doesn't answer now (${status}): asking it every 10 s`);
+    await sleep(10);
+  }
+}
 async function work_on(state, text) {
   let said = text, waits = 0, nudges = 0, retries = 0, held = null, free = () => {};
   const mine = async () => { // kept while it waits for a limit: another session would only use up the next minute
@@ -204,6 +216,7 @@ async function work_on(state, text) {
   try {
     for (;;) {
       await mine();
+      if (SMALL && state.model.startsWith("gemma")) await answers(state.model);
       const t = await tirion(state, said);
       if (t.ok) return true;
       const wait = minuteLimit(t.tail);
@@ -342,7 +355,7 @@ async function buildInSteps(state, hint, wrong, finish) {
   for (let round = 1; round <= 2 * ROUNDS; round++) {
     const missing = task.writes.find((f) => !fs.existsSync(path.join(REPO, f)));
     if (missing) {
-      if (!(await step([...WRITERS, ...MODELS], (m) => fileText(task, missing, hint, m), ["write_file"], 1))) return false;
+      if (!(await step(WRITERS.length ? WRITERS : MODELS, (m) => fileText(task, missing, hint, m), ["write_file"], 1))) return false;
       wrong = null;
       if (task.writes.some((f) => !fs.existsSync(path.join(REPO, f)))) continue;
       hint = undefined;
