@@ -5,6 +5,7 @@ import { runInContainer } from "./podman.js";
 import { gateOf, issuesOf, openIssuesOf } from "./fix/sonarqube.js";
 import { goesOn, runFlow, forgetFlow } from "./fix/flow.js";
 import { claim } from "./fix/records.js";
+import { tryTicket } from "./fix/ticket.js";
 import { saveState } from "./fix/job.js";
 import type { CheckResult } from "./runner.js";
 import type { EventFn } from "./tools.js";
@@ -15,6 +16,10 @@ export { fixTask, stepCheck } from "./fix/task.js";
 export { describeChange } from "./fix/change.js";
 export { dailyQuotaUsedUp, fixModels, overloaded, perMinuteWait, tirionBudget } from "./fix/models.js";
 export { networkHiccup } from "./fix/hires.js";
+/** After a check that passed: the new hire's first ticket. */
+export async function giveTicket(r: CheckResult, ctx: { nightId: string; event: EventFn; owner: string }, ops = defaultOps): Promise<void> {
+  await tryTicket(r, ctx, ops);
+}
 
 export const defaultOps: FixOps = {
   sh: (cmd, args, cwd) => {
