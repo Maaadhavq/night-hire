@@ -348,8 +348,10 @@ function filesFor(task, space) {
   return out;
 }
 const pageOf = (task) => fs.readFileSync(path.join(REPO, "docs", "tirion-prompts", task.spec), "utf8").trim();
+/** The task without the sections about its other files: they get a step of their own. */
+const pageFor = (task, file) => pageOf(task).split(/\n(?=## )/).filter((s) => !task.writes.some((f) => f !== file && s.startsWith(`## \`${f}\``))).join("\n");
 function fileText(task, file, hint, model) {
-  const parts = [pageOf(task), ...(hint ? [`A hint from the reviewer: ${hint}`] : [])];
+  const parts = [pageFor(task, file), ...(hint ? [`A hint from the reviewer: ${hint}`] : [])];
   const begin = `## Begin\n\nThis step writes one file of the task: ${file}, complete, with write_file. ${task.writes.length > 1 ? `The other file${task.writes.length > 2 ? "s" : ""} (${task.writes.filter((f) => f !== file).join(", ")}) get${task.writes.length > 2 ? "" : "s"} a step of its own.` : ""} Then stop.`;
   return [...parts, "## Files you need", ...filesFor(task, room(model) - parts.join("").length - begin.length - 200), begin].join("\n\n");
 }
