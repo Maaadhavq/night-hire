@@ -135,12 +135,12 @@ test("without a free model the fix waits where it is and gives its place back", 
   const { w, job } = await start("wait", "c00000000007");
   countFix(NIGHT, "wait", 1);
   const daily = () => ({ status: "failed", stdoutTail: "RESOURCE_EXHAUSTED limit: 500 per day. Please retry in 14h." });
-  w.turns = [daily, daily, daily];
+  w.turns = [daily, daily, daily, daily];
   await assert.rejects(tirionTurn(job), (e: any) => e.constructor.name === "Pause");
-  assert.equal(w.asked.length, 3);
+  assert.equal(w.asked.length, 4);
   assert.ok(isResting(NIGHT, "gemini-3.5-flash-lite"));
   assert.equal(loadRecord("c00000000007").status, "waiting");
   assert.equal(countFix(NIGHT, "wait", 0), 0);
   await assert.rejects(tirionTurn(job));
-  assert.equal(w.asked.length, 3, "nobody is asked while all of them rest");
+  assert.equal(w.asked.length, 4, "nobody is asked while all of them rest");
 });
