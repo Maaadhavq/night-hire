@@ -27,6 +27,9 @@ export function buildMorningReport({
   const html = page(n);
 
   const outDir = path.join(runsDir, nightId);
+  if (n.projects.length === 0 && n.events.some((e) => e.kind === "RESULT")) {
+    throw new Error(`Night ${nightId} ran on another computer. Check the folder ${path.join(runsDir, nightId)} for the letter from that morning.`);
+  }
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, "morning-report.md"), markdown, "utf8");
   fs.writeFileSync(path.join(outDir, "morning-report.html"), html, "utf8");
