@@ -42,6 +42,11 @@ test("keys and settings in the words real apps use", () => {
   for (const line of ["the monkey is missing", "set the table", "KeyError: 'price'"]) assert.equal(why(line).cause, "unknown", line);
 });
 
+test("the order of the rules counts, not the order of the lines", () => {
+  assert.equal(why("ModuleNotFoundError: No module named 'x'\nerror: metadata-generation-failed").cause, "no-wheel-for-python");
+  assert.equal(why("2 failed, 5 passed in 3.10s\nOSError: libgomp.so.1: cannot open shared object file").cause, "missing-system-library");
+});
+
 test("a very long log is read in no time", () => {
   const long = `${"=".repeat(4000)}\n${"7 failed ".repeat(4000)}\n${"Downloading ".repeat(4000)}\n${"a-".repeat(20_000)}`;
   const began = Date.now();
