@@ -12,6 +12,8 @@ where it stopped.
 - A task names the files you create or change. Touch no other file. Never edit, skip or weaken a test. If a test and the
   task disagree, follow the test.
 - Write the code yourself from the task. Do not look for an older version in the git history.
+- A test shows examples. Names, numbers, times and fingerprints from a test never belong in the code: every value comes
+  from the arguments or the files, so that it is right for any repository and any night.
 - Dependencies are installed. Never run npm install and never use the network.
 - Check your work with `npx tsc -p . --noEmit` and the test command in the task. Fix what fails, and stop when both pass.
   The build script then runs all tests and tells you if another one fails. Do not commit: the build script does.
