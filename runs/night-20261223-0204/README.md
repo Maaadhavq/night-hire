@@ -1,6 +1,6 @@
 # The night of 23 December 2026
 
-6 hours and 30 minutes alone, from 02:04:32 to 08:34:32 India time. Nobody touched the crew.
+6 hours and 30 minutes alone, from 02:04:34 to 08:34:41 India time. Nobody touched the crew.
 
 | | |
 | --- | --- |
@@ -53,7 +53,7 @@ What the log proves, and its chain of hashes:
 npx tsx src/cli.ts proof --night night-20261223-0204
 ```
 
-GitHub got a copy of the log ten times during the night, and keeps its own times of these pushes (UTC, 5 hours and 30 minutes behind India):
+GitHub got a copy of the log ten times during the night, the first at 02:37:22 and the tenth at 07:28:59, and [keeps its own times of these pushes](https://github.com/Maaadhavq/night-hire/activity?ref=evidence%2Fnight-20261223-0204) (point at a time to see it exactly). The last three copies arrived together at 08:37, when the internet was back. The same as text, in UTC, which is 5 hours and 30 minutes behind India:
 
 ```bash
 curl -s 'https://api.github.com/repos/Maaadhavq/night-hire/activity?ref=refs/heads/evidence/night-20261223-0204' | grep timestamp

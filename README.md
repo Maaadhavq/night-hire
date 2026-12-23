@@ -1,114 +1,167 @@
 # Night Hire
 
-Every night a "new hire" agent tries to set up each of my repos using only its README, in a brand-new container, the
-way a stranger would. When it gets stuck, the crew works out why, Tirion fixes it on a branch, a second brand-new new
-hire must succeed with the fix, and only then does a pull request open. The crew never merges anything. In the morning
-I get one short report: which repos a stranger can run today, which ones were fixed overnight, and which need me.
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Maaadhavq_night-hire&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Maaadhavq_night-hire&branch=main)
 
-Built for the WeMakeDevs Night Shift hackathon (17 to 23 Dec 2026).
+**Could a stranger start your project today?** Every night a brand-new "new hire" opens each of your repositories and
+follows its README in an empty container, step by step, like a person on their first day. When it gets stuck, the crew
+finds out why, **Tirion** fixes the project on a branch, more brand-new new hires prove the fix, and **SonarQube** has the
+last word on the pull request. **Omega** keeps the crew going when somebody pulls the plug. In the morning there is one letter.
 
-## The chore
+![The letter of 23 December: what a stranger can run today, what was fixed overnight, what needs a person](docs/morning-letter.png)
 
-"Works on my machine" rots quietly: a pinned package stops building on a new Python, a README skips a step, a command
-only works on Windows. Nobody notices until a teammate, a recruiter or a reviewer tries to run the project. Night Hire
-checks 15 of my repos every night on Python 3.12, 3.13 and 3.14 (or Node 22), with nothing but the README to go on.
+*The top of the letter for 23 December, written from that night's log by today's version: [the whole letter](docs/morning-letter.md).
+The one the crew left that morning was [harder to read](runs/night-20261223-0204/morning-report.md).*
 
-## The crew
+Built for the WeMakeDevs Night Shift hackathon, 17 to 23 December 2026. Judges: [docs/SCORECARD.md](docs/SCORECARD.md) lists
+every claim with the place where you can check it.
 
-| Agent | What it does | Where |
-| --- | --- | --- |
-| Shift Lead | Runs the night: every repo on every version once, then keeps watch. Re-checks a repo when its default branch gets a new commit, or after 2 hours (base images and package indexes change overnight). Writes a heartbeat line while it waits. | `src/shift.ts` |
-| New Hire | Clones the repo fresh, reads the README, turns its setup steps into a script and runs it in a fresh rootless podman container. Windows commands are translated; usage examples, Docker steps and deployment sections are recorded, not run. If the README asks for PostgreSQL, a real, empty one starts next to the container. A server passes only when it answers on a port. | Omega workflow `src/workflow.ts`; tools `src/tools.ts`, `src/readme.ts`, `src/podman.ts` |
-| Mentor | Says why setup failed, in plain words, from the errors in the whole output: a rule table first, an Omega agent (Gemma 4, falling back to a local model) only when no rule matches. | `src/diagnose.ts`, `src/models.ts` |
-| Fixer | Gives a confident diagnosis to Tirion on a branch `night-hire/<repo>/<fingerprint>`, with the errors and facts it can't look up itself, because it has no network: which release has a ready-made build for that Python, which package an import or a system library comes from. Tirion runs under Omega's subagent supervisor with its approval checks on (`fail-on-ask`). If the next new hire gets further, the change is kept and Tirion fixes the next problem; two tries without progress end it. | `src/fixer.ts`, `src/worker.ts`, `src/facts.ts`, `src/pypi.ts` |
-| Gatekeeper | A cheat guard rejects fixes that delete documented steps, hide failures (`\|\| true`, `--force`), stub packages or touch tests, and sends back careless ones (a loosened pin, a rewritten comment). Brand-new new hires must pass on the fixed branch: on the version that failed, and no worse than before on the others. Then the PR opens and SonarQube's quality gate on it is read; a failing gate gets a comment. | `src/guard.ts`, `src/fixer.ts` |
-| Reporter | Morning report in plain words (Markdown and one HTML page), posted as a GitHub issue at the end of the night. | `src/report.ts` |
-
-## Pull the plug
-
-Kill it at any moment (`kill -9`, power cut, WSL restart) and start it again: it carries on.
-
-- The night keeps its id, its log and its round (`~/.night-hire/shift.json`, `round.json`).
-- Each New Hire check is an Omega workflow saved after every step (`onCheckpoint`, durability `sync`), with Omega's
-  tool journal. A killed check resumes at the step that had not finished; finished checks are never redone. Every tool
-  is marked idempotent in its Omega annotations, so a step that a `kill -9` cut off mid-way is run again on resume
-  instead of being refused as "indeterminate" (`tests/kill-resume.test.ts` proves it with a real SIGKILL).
-- Fixes are safe to repeat: one PR per failure fingerprint, the branch is reused if it was already pushed, and a
-  commit trailer (`Night-Hire-Task:`) tells a resumed run that Tirion already did its part.
-- Containers left behind by a killed run are removed at start-up (only its own: they carry a label for the work
-  folder); a lock stops two shifts running at once.
-- `bin/night-run.sh` starts the night runner detached (a closed terminal or a restarted session doesn't stop it) and
-  follows the log; its header says how to keep a night safe from an app that updates itself. The night runner (`bin/night-shift.sh`) restarts the shift after any crash, and can pull the plug itself:
-  `--chaos 3` kills the whole shift with `kill -9` three times at random moments while it is mid-work, and logs each
-  one (`CHAOS`; then the crew logs `RESTART` and `RESUME`).
-- Every event also goes to `events.jsonl`, hash-chained: each line carries the SHA-256 of the line before, and
-  `npx tsx src/cli.ts verify` checks the chain. The runner pushes the night's folder to the branch
-  `evidence/<night>` every 30 minutes, so the timestamps can be checked against GitHub's.
-
-## Run it
-
-Needs Linux or WSL 2, Node 22.18+, rootless podman, bubblewrap and the Tirion CLI.
+## Pull the plug yourself (one minute, no keys)
 
 ```bash
 npm ci
-npx tsx src/cli.ts replay          # no keys, no containers, under a minute: a check is killed mid-way, then resumed
-npm test                           # 84 tests, no keys or network needed (one kills a real process with SIGKILL)
-bin/night-run.sh 6.5 --chaos 3     # the real night, detached: 6.5 hours, three planned kills, fix mode
-bin/night-run.sh 1 --mode check    # check only: no fixes, no pull requests
-npx tsx src/cli.ts report          # the morning report for the current night
-npx tsx src/cli.ts verify          # check the night log's hash chain
+npx tsx src/cli.ts plug
 ```
 
-Keys live in `~/.config/night-hire/secrets.env` (`GEMINI_API_KEY`, `GITHUB_TOKEN`; `SONAR_TOKEN` only for private
-SonarQube projects), never in the repo or the logs. The GitHub token is fine-grained: only the target repos, only contents, issues and pull requests.
+A small night starts: three example projects, two Python versions. It is killed with a real `kill -9` in the middle of a
+setup, twice, and started again. At the end it reads its own log and tells you whether anything that was finished ran a
+second time:
 
-## Models (free)
+```
+19:07:22  STEP    tidy-notes   1/5 clone: local
+19:07:22  STEP    tidy-notes   2/5 read: README.md (187 chars)
+19:07:22  STEP    tidy-notes   3/5 plan: 2 steps
 
-- Tirion's fixes: Gemini 3.5 Flash Lite, then 3.1 Flash Lite, then 3 Flash, all on the free tier. A model whose daily quota
-  is used up, or that is overloaded, rests while the next one takes over. At most 18 Tirion sessions a night.
-- The Mentor: Gemma 4 31B on the free tier, falling back to qwen3 8B on a local Ollama through Omega's `modelRouter`.
-- Most of the crew is plain code: a model is asked only when the rules don't know the answer.
+>>> kill -9 679508   The crew is gone, in the middle of a setup. Starting it again...
 
-## Rules the crew keeps
+19:07:25  RESTART               picked up night-20261223-1907: 3 repos, mode check, ends 20:07 IST
+19:07:25  RESUME  tidy-notes    continued night-20261223-1907-tidy-notes-3.14 after "plan"; skipped 3 finished step(s): clone, read, plan
+19:07:28  STEP    tidy-notes   4/5 attempt on python:3.14-slim: passed in 3 s
+19:07:28  STEP    tidy-notes   5/5 diagnose: nothing to diagnose, setup passed
+[…]
 
-- Pull requests only, on `night-hire/*` branches. Never merges, never pushes to a default branch.
-- One check at a time; a repo is re-checked only after a new commit or 2 hours; PyPI lookups are paced and cached.
-- At most 3 fixes per repo and 5 Tirion sessions per fix a night; anything unclear goes to "needs you" instead of a guess.
-- A pull request proven with an older, weaker check is proven again; if it doesn't hold up, it gets a comment saying so.
-- Secrets and paid services are never faked: the report says what a person must provide. PostgreSQL is the one thing
-  the crew sets up itself, empty, because the README tells a newcomer to do exactly that.
-- Package downloads are cached between checks (the pip, uv and npm caches only), so re-checks don't download the same
-  files all night; the container and the clone are brand new every time.
-- A network hiccup is retried after 20 minutes. Build tools may not download a Rust compiler mid-check
-  (`MATURIN_NO_INSTALL_RUST=1`), so a missing ready-made build fails in seconds with pip's own error.
+The proof, read from the night's log:
+2 planned kills, 2 restarts, 2 checks went on at the step that was cut off.
+6 checks with 30 steps. Finished work that ran again: none.
+The log is complete: each of its 44 events carries the hash of the one before.
+```
 
-## Built with
+To do the killing yourself, run `npx tsx src/cli.ts plug --by-hand`, kill it however you like (`kill -9`, close the window,
+switch off the machine), and type the same command again. Only the container is played here, so that it runs anywhere with
+Node; `--real` uses real containers (podman).
 
-- **Tirion** (Sonar), the main build tool. Tirion wrote the foundation (hash-chained log, atomic state, shift lock),
-  the container runner and README reader, the Mentor's rules and model routing, the morning report, the cheat guard
-  and the supervised Tirion worker, and the first drafts of the night runner and replay. Its build plan is in
-  `docs/tirion-plan.md` and its build logs in `docs/tirion-sessions/`. During the night it writes every fix the
-  crew proposes.
-- **Omega** (Future AGI) runs the agents: workflows with checkpoints and resume, the tool journal, `runAgent` for the
-  Mentor, `modelRouter`, and the subagent supervisor that runs Tirion.
-- **SonarQube Cloud** gates this repo's main branch and reads the gate on every pull request the crew opens.
-- **Claude Code** (Anthropic) did the research, planning, Tirion prompts and reviews. It also wrote code directly,
-  mostly after Tirion's free-tier model ran out of tokens per minute: the core Omega workflow, check runner and
-  Shift Lead (`src/tools.ts`, `src/workflow.ts`, `src/runner.ts`, `src/shift.ts`, `src/cli.ts`), fix mode and the
-  PyPI lookup (`src/fixer.ts`, `src/pypi.ts`), the final night runner and replay (`bin/night-shift.sh`,
-  `src/replay.ts`), the rewrite of the README reader, the rule table and the fix loop after the first nights showed
-  what they got wrong (`src/readme.ts`, `src/diagnose.ts`, `src/facts.ts`), the PostgreSQL next to the container
-  (`src/podman.ts`), fixes for SonarQube's findings, and the tests for these.
-  Each commit message says who wrote it.
-- **Gemini** and **Ollama** provide the models above.
+## Why READMEs
+
+Tests and code quality are checked on every push. The README is not. A pinned package stops building on a new Python, a
+step was never written down, a command only works on Windows, and nobody on the team notices, because everybody's machine
+is already set up. The first to find out is the new colleague, on day one.
+
+Of the 15 repositories the crew looks after, **8 did not start for a stranger** on the newest Python when it first
+came by. Their tests did not say so, and neither did SonarQube: it reads the code, not the first ten minutes.
+
+## The crew
+
+Each role is an Omega step or agent that hands its result to the next.
+
+| Who | What it does | Hands over |
+| --- | --- | --- |
+| **Shift Lead** | Goes through the projects, newest Python first. Then keeps watch: a new commit, or two hours, and a project is checked again. Without internet it waits. | a project and a Python version |
+| **New Hire** | Reads the README like a person: translates Windows commands, skips deployment and usage examples, starts the app, and waits until it answers on a port. If the README asks for PostgreSQL, a real, empty one is there. | what happened, step by step |
+| **Mentor** | Says in one line why it failed and who can fix it. A table of rules first; an Omega agent only when no rule fits. | a cause |
+| **Fixer** | Gives the cause to Tirion, with facts Tirion can't look up without a network ("pydantic 2.12.0 is the oldest release whose pydantic-core has a ready-made build for Python 3.14"). | a branch |
+| **Gatekeeper** | Refuses fixes that cheat: deleted steps, `\|\| true`, stubbed packages, weakened tests, silenced SonarQube rules, or a file that is no longer code. Then brand-new new hires follow the README on that branch, on every Python version. Then the pull request opens, and SonarQube's findings go back to Tirion until the gate is green. | a proven pull request |
+| **Reporter** | Writes the morning letter: what works, what was fixed, what needs you, what went wrong. | one page to read |
+
+A new hire who got a project running gets a **first ticket**: one small, real problem that SonarQube already reports there.
+It goes the same way: Tirion, guard, new hires, SonarQube.
+
+```mermaid
+flowchart LR
+  hire["New Hire<br/>follows the README"] -->|fails| mentor["Mentor<br/>says why"] --> tirion["Fixer<br/>Tirion"]
+  hire -->|passes| ticket["First<br/>ticket"] --> tirion
+  tirion --> guard["Guard<br/>no cheating"] --> proof["New new hires<br/>try it again"] --> sonar["Pull request<br/>SonarQube"] -->|green| you["You<br/>merge"]
+  guard --> tirion
+  proof -->|still fails| tirion
+  sonar -->|issues| tirion
+```
+
+## What survives a `kill -9`
+
+A check and a fix are each an Omega workflow. After every step Omega's checkpoint is on disk, and tool calls that finished
+are replayed from its journal, never made again. The night itself (its id, its round, its log) is on disk too. So a restart goes on
+at the step that was cut off (from the night's log, shortened):
+
+```
+04:05:24  CHAOS    planned kill -9 #1 (process group 28802; last step before the kill: plan: 3 steps)
+04:05:26  RESTART  shift process ended (exit 137); supervisor restarts it in 10 s
+04:05:38  RESUME   employee-management-api: continued … after "plan"; skipped 3 finished step(s): clone, read, plan
+```
+
+- The night log is a chain: each event carries the hash of the one before. `npx tsx src/cli.ts proof --night <id>` checks the
+  chain and counts every step of every check. During the night the log was also pushed to a branch every half hour, so its times can be compared with
+  GitHub's.
+- A kill in the few milliseconds between finishing a step and saving it makes that one step run again. The proof would say so.
+- One pull request per problem, whatever happens: the branch, the commit and the pull request are looked up before they are made.
+
+## Would you leave it running?
+
+- It only ever opens pull requests on `night-hire/*` branches. It never merges and never pushes to a default branch.
+- Every fix is by Tirion, with Tirion's approval checks on. Every fix is proven from scratch, on all versions, before you see it.
+- At most 3 fixes per project and 18 Tirion sessions a night. Two tries without progress, and it is yours.
+- Secrets are never faked, printed or stored: the letter says what a person has to provide.
+- Projects run in rootless containers that are thrown away. Only pip's, uv's and npm's download caches are kept, so nobody's servers are asked twice.
+- If something goes wrong on the crew's side (no internet, no free model, a container that doesn't start), the crew says so and doesn't blame your project.
+- It costs nothing to run: free models, and most of the crew is plain code that never asks a model.
+
+## Run it on your projects
+
+Linux or WSL 2, Node 22.18 or newer, rootless podman, bubblewrap and the Tirion CLI.
+
+```bash
+npm ci
+npm test                             # 329 tests, no keys and no internet needed
+$EDITOR config/targets.json          # your projects
+bin/night-run.sh 6.5 --chaos 3       # a whole night, with three planned kills; it goes on when the terminal closes
+npx tsx src/cli.ts report            # the letter so far
+npx tsx src/cli.ts proof             # did anything run twice?
+```
+
+Keys live in `~/.config/night-hire/secrets.env`, never in the repository or the log: `GEMINI_API_KEY`, and a fine-grained
+`GITHUB_TOKEN` for these projects only (contents, issues, pull requests). SonarQube needs none for public projects.
+
+Models, all free: at night Tirion works with Gemini 3.5 Flash Lite, 3.1 Flash Lite and 3 Flash, then with Gemma 4, and if you like with a model on your own machine; a model whose daily quota is used up rests. The Mentor asks Gemma 4,
+or qwen3 on this machine when there is no internet for it (Omega's `modelRouter`).
+
+## How it was built
+
+**Tirion writes the product code. SonarQube reads every pull request. Claude Code writes the task files, the tests and this
+documentation, and reviews.** Every task, the session that answered it and the commit it became are in this repository:
+[docs/how-it-was-built.md](docs/how-it-was-built.md) has the whole story, with the measured share: **91%**.
+
+It was not like that from the beginning, and we say so: Tirion planned the crew and wrote its first version, then Claude Code
+rewrote large parts by hand. The six and a half hours in `runs/night-20261223-0204` ran on that version. On the last day Tirion
+built the product again from task files and tests, part by part, and SonarQube's findings went back to Tirion. The rebuilt crew
+started a run of its own at 19:02 that evening, three hours with two planned kills: [its log](https://github.com/Maaadhavq/night-hire/tree/evidence/night-20261223-1902).
+
+### What SonarQube caught
+
+| What SonarQube found | Where | What became of it |
+| --- | --- | --- |
+| Two test files that it read as empty (a blocker). `main` was red on 22 Dec, 18:26 | `tests/diagnose.test.ts`, `tests/models.test.ts` | Real tests in [50d955b](https://github.com/Maaadhavq/night-hire/commit/50d955b); `main` green again with [pull request #1](https://github.com/Maaadhavq/night-hire/pull/1) |
+| `npx` in a shell script can download a package and run its scripts. Pull request #1 was red | `bin/night-shift.sh` | The night runner starts the installed program directly, [2e78f42](https://github.com/Maaadhavq/night-hire/commit/2e78f42) |
+| `git` was looked up through `PATH`, so another program could take its place | `src/tools.ts`, twice | Fixed paths in `src/bins.ts`, [50d955b](https://github.com/Maaadhavq/night-hire/commit/50d955b) |
+| `[` instead of `[[` in shell tests, 25 times | `bin/` | [2e78f42](https://github.com/Maaadhavq/night-hire/commit/2e78f42) |
+| A promise that nobody waited for, in the new command line: a bug, and the gate of pull request #5 was red | `src/cli.ts` | Tirion, [0538489](https://github.com/Maaadhavq/night-hire/commit/0538489). The review saw that this first repair lost the exit code after an unexpected error; Tirion corrected that too, [7097928](https://github.com/Maaadhavq/night-hire/commit/7097928) |
+| 30 text patterns that get slow on long lines, and `isNaN` three times | 12 files in `src/` | Tirion, one correction per session: [tasks S2 to S8](docs/tirion-prompts), `sonarqube-2.md` to `sonarqube-8.md` |
+| A build script that trusted its arguments, `git` looked up through `PATH`, a lock file in a shared folder: 7 findings, and the gate was red | `docs/tirion-prompts/`, `tests/helpers/` | These files are Claude Code's, and so is the repair, [de92df5](https://github.com/Maaadhavq/night-hire/commit/de92df5) |
+| An example project that read any path it was given, and one with Flask but without CSRF protection. The gate was red again | `examples/plug/` | Also Claude Code's, [17e2992](https://github.com/Maaadhavq/night-hire/commit/17e2992) |
 
 ## Limits
 
-- Docker and Docker Compose steps are recorded, not run (no Docker inside the containers).
-- PostgreSQL is the only database it can provide. A repo that needs another one, a secret or a local model gets as far as it can without it.
-- It runs a project's tests only when the README tells a newcomer to.
-- A repo with parts in two languages is checked in one: the other part's steps are recorded, not run.
+- Docker and Compose steps in a README are noted, not run. PostgreSQL is the only database the crew can provide.
+- A project's tests run only when its README tells a newcomer to run them.
+- A repository with parts in two languages is checked in one of them; the other part's steps are noted.
+- Python 3.12 to 3.14 and Node 22, on Linux. A README for macOS only is not something it can judge.
 
 ## Licence
 
-Apache 2.0.
+[Apache 2.0](LICENSE)
