@@ -1,5 +1,5 @@
 // Produces story items, metrics, and summaries of the night for the morning letter.
-import { versionName, versionList, sentence, listed, plural, clock } from "./words.js";
+import { versionList, sentence, listed, plural, clock } from "./words.js";
 import type { Night, Project, Check, FixRecord } from "./night.js";
 import { unreachable } from "./diary.js";
 
@@ -76,7 +76,8 @@ export function ready(project: Project): { repo: string; number: number; url: st
   for (const check of project.checks ?? []) {
     const pr = check.fix?.pr ?? check.result?.pr;
     const status = check.fix?.status;
-    if (pr && status !== "needs-you") {
+    // One pull request is one line, however many Python versions it helps
+    if (pr && status !== "needs-you" && !results.some((r) => r.url === pr.url)) {
       const rawTitle = check.fix?.title ?? check.result?.summary ?? check.result?.cause ?? "";
       const cleaned = cleanTitle(rawTitle);
       const what = deduplicateChangeParts(cleaned);
@@ -111,13 +112,13 @@ export function problems(project: Project): string[] {
     return [];
   }
 
-  const output: string[] = [];
+  // The same problem on several Python versions is one line that names them all
+  const output = new Map<string, { why: string; next: string; on: string[] }>();
   for (const check of failedChecks) {
     const isFixedCheck = Boolean(check.fix?.pr) && check.fix?.status !== "needs-you";
     if (isFixedCheck) {
       continue;
     }
-    const versionStr = ` (${versionName(check.result?.image)})`;
     const cause = check.result?.cause;
     const summary = check.result?.summary;
 
@@ -173,13 +174,11 @@ export function problems(project: Project): string[] {
       }
     }
 
-    let line = `${why}${versionStr}.`;
-    if (next) {
-      line += ` ${next}`;
-    }
-    output.push(line);
+    const same = output.get(why + next) ?? { why, next, on: [] };
+    same.on.push(check.result?.image);
+    output.set(why + next, same);
   }
-  return output;
+  return [...output.values()].map((p) => `${p.why} (${versionList(p.on)}). ${p.next}`.trim());
 }
 
 export function wentWrong(night: Night): string[] {
