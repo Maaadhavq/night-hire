@@ -12,7 +12,7 @@ export function dailyQuotaUsedUp(text: string): boolean {
   const lower = text.toLowerCase();
   const hasQuota = lower.includes("resource_exhausted") || lower.includes("exceeded your current quota") || lower.includes("quota exceeded");
   if (!hasQuota) return false;
-  const namesDay = lower.includes("perday") || lower.includes("per day") || lower.includes("14h") || lower.includes("limit: 500") || lower.includes("limit: 1000") || lower.includes("limit: 1500");
+  const namesDay = lower.includes("perday") || lower.includes("per day") || /retry in [0-9]+h/.test(lower) || lower.includes("limit: 500") || lower.includes("limit: 1000") || lower.includes("limit: 1500");
   const namesMinute = lower.includes("perminute") || lower.includes("per minute");
   if (!namesDay) return false;
   if (namesMinute) return false;

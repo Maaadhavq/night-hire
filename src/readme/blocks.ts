@@ -166,13 +166,13 @@ function processBlockLines(block: RawBlock): CodeLine[] {
     const trimmed = line.trim();
 
     if (trimmed === "") {
-      currentAlternative = false;
+      currentAlternative = baseAlternative;
       i += 1;
       continue;
     }
 
     if (trimmed.startsWith("#")) {
-      currentAlternative = isAlternativeComment(trimmed);
+      currentAlternative = baseAlternative || isAlternativeComment(trimmed);
       result.push({
         text: trimmed,
         lang: block.lang,
