@@ -78,6 +78,17 @@ test("a line that a kill cut off is taken out, and the log says so", () => {
   assert.equal(verifyChain(f.events).ok, true);
 });
 
+test("half a line is cut off without writing the log again: a kill at that moment would lose the night", (t) => {
+  const runs = newRuns(), f = files(runs);
+  openNightLog("n", runs).event("STEP", "app", "1/5", "clone: abc1234, Ünïcödé");
+  fs.appendFileSync(f.events, '{"seq":2,"msg":"ü');
+  const write = t.mock.method(fs, "writeFileSync");
+  openNightLog("n", runs).event("RESTART", null, null, "picked up n");
+  const again = write.mock.calls.filter((c) => String(c.arguments[0]).endsWith("events.jsonl") && (c.arguments[2] as { flag?: string } | undefined)?.flag !== "a");
+  assert.equal(again.length, 0, "events.jsonl was written again from the beginning");
+  assert.deepEqual(verifyChain(f.events), { ok: true, lines: 3, forks: [] });
+});
+
 test("the check tells a fork, two lines written in the same moment, from a line that was changed", () => {
   const runs = newRuns(), f = files(runs), log = openNightLog("n", runs);
   for (const n of [1, 2, 3, 4]) log.event("STEP", "app", `${n}/5`, `step ${n}`);
