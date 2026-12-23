@@ -15,7 +15,7 @@ Count it yourself: `node docs/tirion-prompts/share.mjs` goes through every line 
 file                         Tirion  Claude Code  not stated
 all                            6816          634           0
 
-Tirion wrote 91% of the 7450 lines of product code, at c42328a.
+Tirion wrote 91% of the 7450 lines of product code, at 3052c9e.
 ```
 
 ## One task, one session, one commit
@@ -50,10 +50,11 @@ Then the pull request: SonarQube reads it, `build.mjs sonarqube` turns what it f
 | 23 Dec, 07:49 | The laptop joined another Wi-Fi and the crew lost its internet for the rest of the night. It blamed itself, not the projects, but it kept trying. Now it waits. |
 | 23 Dec, from 08:46 | We had read the rules again: Tirion has to be the main build tool, and it no longer was. So Tirion built the product again, part by part, from task files and tests. The free models were used up after two parts; it went on at 13:30, when their limits started again. |
 | 23 Dec, 15:06 | All free Gemini requests of the day were used up again, with six parts to go. Tirion went on with Gemma 4 and with a model on the laptop, in small sessions. |
-| 23 Dec, 18:24 | [Pull request #5](https://github.com/Maaadhavq/night-hire/pull/5) with the rebuilt crew. SonarQube found 40 things and the gate was red. 7 were in Claude Code's scripts and tests; Tirion corrected the rest, one correction per session. At 19:08 the gate was green and nothing was open. |
+| 23 Dec, 18:24 | [Pull request #5](https://github.com/Maaadhavq/night-hire/pull/5) with the rebuilt crew. SonarQube found 43 things in all, and the gate was red twice. 9 were in Claude Code's scripts, tests and example projects; Tirion corrected the other 34, one correction per session. At 19:08 the gate was green and nothing was open. |
 | 23 Dec, 18:43 | The first tickets, tried without publishing them. One change was no JavaScript any more, and the new hires could not notice: the setup never loads that file. So a change now has to stay code ([src/fix/parses.ts](../src/fix/parses.ts)), and a ticket needs a model that can work one out. |
 | 23 Dec, 19:02 | The rebuilt crew began a run of its own. We stopped it after 20 minutes: a free model's limit was smaller than one request, and the crew kept waiting for it. Tirion corrected that ([task 59](tirion-prompts/59-tight-limit.md)). |
 | 23 Dec, 19:27 | The run began again with the correction: two and a half hours, two planned kills. [Its log](https://github.com/Maaadhavq/night-hire/tree/evidence/night-20261223-1927) is pushed every half hour. |
+| 23 Dec, 19:40 | The New Hire tried Night Hire itself, from this README, on an empty machine. It failed twice: the tests need Git and Python, which nobody had written down, and `report` made no sense before the first night. At 19:51 it got through. [The three tries](../runs/own-readme) |
 
 ## What Tirion was good at, and what we had to learn
 

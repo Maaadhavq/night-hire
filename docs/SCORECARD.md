@@ -46,7 +46,7 @@ Pull requests from the night, each with the proof in its description: [beacon](h
 
 | Claim | Check |
 | --- | --- |
-| The chore is real | 8 of 15 repositories did not start for a stranger on Python 3.14, and their tests did not say so |
+| The chore is real | 8 of 15 repositories did not start for a stranger on Python 3.14, and their tests did not say so. Night Hire's own README failed too, twice, and gets a stranger through now: [the three tries](../runs/own-readme) |
 | A fix is proven, not believed | Brand-new containers on every version, from the README alone, before the pull request opens. An app has to answer on its port. |
 | It refuses to cheat | [src/guard.ts](../src/guard.ts): deleted steps, `\|\| true`, stubbed packages, weakened tests, silenced rules. In this night it had nothing to refuse; [tests/guard.test.ts](../tests/guard.test.ts) shows each kind. |
 | It knows whose fault it is | At 07:49 the laptop joined another Wi-Fi and the crew lost its internet. It said "git clone failed" about itself and blamed no project. It kept trying, though; since then it waits. |
