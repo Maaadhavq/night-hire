@@ -15,7 +15,7 @@ export function makeModel(env: NodeJS.ProcessEnv = process.env): ModelProvider {
   });
 
   const ollamaProvider = chatCompletionsModel({
-    baseUrl: "http://127.0.0.1:11434/v1",
+    baseUrl: env.NIGHT_HIRE_LOCAL_URL ||"http://127.0.0.1:11434/v1",
     model: ollamaModel,
     apiKey: "dummy",
   });

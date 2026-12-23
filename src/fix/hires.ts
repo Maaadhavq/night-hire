@@ -8,9 +8,8 @@ import type { Plan } from "../tools.js";
 import type { Diagnosis } from "../diagnose.js";
 import { GIT } from "../bins.js";
 import { diagnose } from "../diagnose.js";
-import { headSha, planAt, saveState, git } from "./job.js";
+import { git, headSha, once, planAt, saveState } from "./job.js";
 import { handOver, tryAgain } from "./handover.js";
-import { once } from "./job.js";
 import { pickImages, outcome } from "../podman.js";
 import { langOf, ATTEMPT_SEC, attemptWords, planScript } from "../tools.js";
 import { lastResult } from "../shift.js";
@@ -105,7 +104,7 @@ export async function newHires(job: Job): Promise<Answer> {
   let firstSuccessMs: number | undefined;
 
   for (const image of images) {
-    const tag = tagOf(image);
+
     const { run, plan } = await once(job, `new hire on ${shortName(image)} at ${sha.slice(0, 7)}`, async () => {
       const res = await newHire(job, "HEAD", image);
       job.log("VERIFY", `second new hire on ${shortName(image)}: ${attemptWords(res.run)} in ${seconds(res.run)}`);
@@ -131,7 +130,7 @@ export async function newHires(job: Job): Promise<Answer> {
     const left = stepsLeft(plan, run.lastStep);
 
     if (image !== failureImage) {
-      const old = await withoutFix(job, image);
+      const old = await once(job, tagOf(image) + " without the fix", () => withoutFix(job, image));
       if (!old.ok && left <= old.left) {
         job.log("VERIFY", `${shortName(image)} also stops there without the fix, so the fix isn't to blame: ${d.summary}`);
         proofs.push(`- \`${shortName(image)}\`: still stops at step ${run.lastStep}, as it does without this change. ${d.summary}`);

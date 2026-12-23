@@ -41,7 +41,7 @@ test("the night's budget of Tirion sessions holds across restarts", () => {
 });
 
 test("the models can be chosen from outside", () => {
-  assert.deepEqual(m.fixModels(), ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview"]);
+  assert.deepEqual(m.fixModels(), ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemma-4-26b-a4b-it"]);
   process.env.NIGHT_HIRE_FIX_MODELS = " x , ,y";
   assert.deepEqual(m.fixModels(), ["x", "y"]);
   delete process.env.NIGHT_HIRE_FIX_MODELS;
