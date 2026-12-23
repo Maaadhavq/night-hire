@@ -32,6 +32,22 @@ the summary `gave up after <n> errors: <summary>`, so the night never loops on i
 **Waiting between rounds:** until the next recheck is due, at least 1 second, at most `watchMinutes` or the rest of the shift. Log `WAIT`,
 `round <n> done (<checks this round> checks this round, <checks> since this process started); watching <n> repos for new commits; next look at <istClock>`.
 
-Keep it to small functions around one object that holds the night (id, owner, options, targets, deps, event, time left, offered run ids, commits of this round, number of checks).
+## Its functions, in this order
+
+No function is longer than about 25 lines. A `Night` object goes through all of them: `id`, `owner`, `opts`, `targets`, `deps`, `event`, `timeLeft()` (milliseconds until the shift's own `endsAt`), `offered` (run ids that `onFailure` already got), `heads` (commits of this round, by repo), `checks`.
+
+1. `safely(n, hook, r, what)`: only in fix mode, and only when there is a hook: call it with `r` and `{ nightId, event, owner }`; log an error as above. `what` is "fix" or "first ticket".
+2. `offer(n, r)`: for a failed result whose run id is not in `offered` yet: note it there, then `safely` with `onFailure`.
+3. `waitForInternet(n, target)`: returns when it is there, or when the time is over.
+4. `check(n, target, image, runId)`: one check, its errors counted; then `offer`.
+5. `visit(n, target, image, round)`: one repo on one version. Returns 0 when it was checked, else the time it is due next (`Number.POSITIVE_INFINITY` when its result is there already).
+6. `oneRound(n, round)`: saves the round, empties `heads`, then visits level by level: level 0 is the newest image of every repo, level 1 the next older image of every repo that has one. Returns how many checks ran and the earliest time something is due.
+7. `firstTickets(n)`: for each repo, `lastResult` for each of its images; when all of them passed, `safely` with `onPass` and the result of the newest image.
+8. `keepWatch(n, firstRound)`: a round, first tickets, the wait, the next round. After the last of `rounds`, or when the time is over, it returns without waiting.
+9. `runShift(opts)`: lock and heartbeat, shift, log, sweep, `START` or `RESTART`, `keepWatch`, `END`.
+
+- `event` writes to the night log first, then calls `say`: `say` only listens, it never replaces the log.
+- The shift ends at the `endsAt` that `currentShift` returns, not `hours` from now: a night that goes on after a kill keeps its end.
+- `acquireLock(path)` returns `{ heartbeat(), release() }`. `askMentor` comes from `./tools.js`.
 
 Tests: `node --import tsx --test tests/shift-tickets.test.ts tests/shift-offline.test.ts tests/shift-pacing.test.ts tests/runner.test.ts`
