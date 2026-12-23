@@ -92,9 +92,11 @@ function bring(task) {
   const paths = [spec, ...[...task.tests, ...(task.brings ?? [])].map(testPath), ...Object.values(task.files ?? {}), ...removes];
   if (commit(paths, subject, `Written by Claude Code. The tests fail until Tirion has built this.${removes.length ? `\nTakes out the old ${removes.join(", ")}.` : ""}`)) say(`${task.id} task and tests committed`);
 }
+/** A file of this folder, or, when it isn't there yet, the one that another build folder has finished already. */
+const whereIs = (file) => [REPO, ...(process.env.NH_ALSO ?? "").split(":").filter(Boolean)].map((at) => path.join(at, file)).find((f) => fs.existsSync(f)) ?? path.join(REPO, file);
 /** A file without its bodies: what it exports, with the comment above each. Enough to use it, and short. */
 function exportsOf(file) {
-  const lines = fs.readFileSync(path.join(REPO, file), "utf8").split("\n");
+  const lines = fs.readFileSync(whereIs(file), "utf8").split("\n");
   const out = [];
   for (let i = 0; i < lines.length; i++) {
     if (!lines[i].startsWith("export ")) continue;
@@ -157,7 +159,7 @@ async function tirion(state, text) {
   const small = SMALL ? ["--instructions-file", path.join(INBOX, "instructions.md")] : [];
   const began = Date.now();
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", "google",
-    "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", String(state.requests ?? 16), ...small,
+    "--build-base-model", state.model, ...(state.model.startsWith("gemma") ? [] : ["--reasoning-effort", EFFORT]), "--no-subagents", "--no-memory-auto-save", "--max-model-requests", String(state.requests ?? 16), ...small,
     ...tools.flatMap((t) => ["--allow-tool", t]), "-C", REPO], 2400,
     (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, 200);
   const out = clean(r.out);
@@ -290,7 +292,7 @@ const firstLine = (wrong) => wrong.split("\n").find((l) => /error TS|✖ (?!fail
 const room = (model) => (model.startsWith("gemma") ? 38_000 : 200_000);
 /** The files a step needs, the most important first. One that is too long for this model is shown by what it exports, or left out. */
 function filesFor(task, space) {
-  const read = (f) => fs.readFileSync(path.join(REPO, f), "utf8").trimEnd();
+  const read = (f) => fs.readFileSync(whereIs(f), "utf8").trimEnd();
   const whole = [...task.tests.map(testPath), ...(task.brings ?? []).filter((b) => b.endsWith(".ts")).map(testPath), ...(task.reads ?? [])];
   const heads = [...task.writes.filter((f) => fs.existsSync(path.join(REPO, f))), ...(task.api ?? [])];
   const out = [];
