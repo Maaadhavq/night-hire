@@ -1,4 +1,4 @@
-Night Hire · Wed 23 Dec · worked 02:04 to 07:28 IST (5 h 24 min), still running; 3 planned kills, 3 restarts, 2 checks resumed
+Night Hire · Wed 23 Dec · worked 02:04 to 08:34 IST (6 h 30 min); 3 planned kills, 3 restarts, 2 checks resumed
 
 Last night a new hire tried to set up 15 of your repos using only their READMEs, each time in a brand-new container.
 
@@ -32,5 +32,21 @@ Each pull request passed a second new hire in a brand-new container. None is mer
 - 05:58 planned kill -9 #2 at 05:58:19 IST (process group 101458; last step before the kill: round 20 done (0 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 05:57 IST)
 - 06:09 planned kill -9 #3 at 06:09:55 IST (process group 152357; last step before the kill: plan: 3 steps)
 - 06:10 inventory-management-api: continued night-20261223-0204-inventory-management-api-3.14-c22 after "plan"; skipped 3 finished step(s): clone, read, plan
+- 08:06 employee-management-api: The check itself failed: "git clone failed: Cloning into '/home/madhav/.night-hire/clones/night-20261223-0204-employee-management-api-3.14-c36'...\nfatal: unable to access 'https://github.com/Maaadhavq/employee-management-api
+- 08:10 employee-management-api: The check itself failed: "git clone failed: Cloning into '/home/madhav/.night-hire/clones/night-20261223-0204-employee-management-api-3.14-c37'...\nfatal: unable to access 'https://github.com/Maaadhavq/employee-management-api
+- 08:11 inventory-management-api: The check itself failed: "git clone failed: Cloning into '/home/madhav/.night-hire/clones/night-20261223-0204-inventory-management-api-3.14-c37'...\nfatal: unable to access 'https://github.com/Maaadhavq/inventory-management-a
+- 08:12 employee-management-api: The check itself failed: "git clone failed: Cloning into '/home/madhav/.night-hire/clones/night-20261223-0204-employee-management-api-3.14-c38'...\nfatal: unable to access 'https://github.com/Maaadhavq/employee-management-api
+- 08:13 inventory-management-api: The check itself failed: "git clone failed: Cloning into '/home/madhav/.night-hire/clones/night-20261223-0204-inventory-management-api-3.14-c38'...\nfatal: unable to access 'https://github.com/Maaadhavq/inventory-management-a
+- 08:13 sensor-data-pipeline: The check itself failed: "git clone failed: Cloning into '/home/madhav/.night-hire/clones/night-20261223-0204-sensor-data-pipeline-3.14-c38'...\nfatal: unable to access 'https://github.com/Maaadhavq/sensor-data-pipeline/': Fa
+- 08:17 employee-management-api: The check itself failed: "git clone failed: Cloning into '/home/madhav/.night-hire/clones/night-20261223-0204-employee-management-api-3.14-c39'...\nfatal: unable to access 'https://github.com/Maaadhavq/employee-management-api
+- 08:17 inventory-management-api: The check itself failed: "git clone failed: Cloning into '/home/madhav/.night-hire/clones/night-20261223-0204-inventory-management-api-3.14-c39'...\nfatal: unable to access 'https://github.com/Maaadhavq/inventory-management-a
+- 08:18 sensor-data-pipeline: The check itself failed: "git clone failed: Cloning into '/home/madhav/.night-hire/clones/night-20261223-0204-sensor-data-pipeline-3.14-c39'...\nfatal: unable to access 'https://github.com/Maaadhavq/sensor-data-pipeline/': Fa
+- 08:18 beacon: The check itself failed: "git clone failed: Cloning into '/home/madhav/.night-hire/clones/night-20261223-0204-beacon-3.14-c39'...\nfatal: unable to access 'https://github.com/Maaadhavq/beacon/': Failed to connect to github.co
+- 08:25 employee-management-api: The check itself failed: "git clone failed: Cloning into '/home/madhav/.night-hire/clones/night-20261223-0204-employee-management-api-3.14-c40'...\nfatal: unable to access 'https://github.com/Maaadhavq/employee-management-api
+- 08:25 inventory-management-api: The check itself failed: "git clone failed: Cloning into '/home/madhav/.night-hire/clones/night-20261223-0204-inventory-management-api-3.14-c40'...\nfatal: unable to access 'https://github.com/Maaadhavq/inventory-management-a
+- 08:26 sensor-data-pipeline: The check itself failed: "git clone failed: Cloning into '/home/madhav/.night-hire/clones/night-20261223-0204-sensor-data-pipeline-3.14-c40'...\nfatal: unable to access 'https://github.com/Maaadhavq/sensor-data-pipeline/': Fa
+- 08:26 beacon: The check itself failed: "git clone failed: Cloning into '/home/madhav/.night-hire/clones/night-20261223-0204-beacon-3.14-c40'...\nfatal: unable to access 'https://github.com/Maaadhavq/beacon/': Failed to connect to github.co
+- 08:26 sales-etl-pipeline: The check itself failed: "git clone failed: Cloning into '/home/madhav/.night-hire/clones/night-20261223-0204-sales-etl-pipeline-3.14-c40'...\nfatal: unable to access 'https://github.com/Maaadhavq/sales-etl-pipeline/': Failed
+- and 16 more in the night log
 
 Numbers: 117 setup attempts · slowest: sensor-data-pipeline, 2 min · Tirion sessions: 12 · Mentor model answers: 0 · pull requests: 4 · cost: $0 (free tiers)
