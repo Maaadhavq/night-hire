@@ -141,7 +141,8 @@ async function tirion(state, text) {
   const free = await myTurn(state.model);
   const began = Date.now();
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", "google",
-    "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "60", "-C", REPO], 2400,
+    "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "60",
+    ...["grep", "glob", "list_dir"].flatMap((t) => ["--deny-tool", t]), "-C", REPO], 2400, // the message holds all the files it needs
     (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, 200);
   free();
   const out = clean(r.out);
@@ -247,8 +248,9 @@ async function check(task) {
 
 // ---------------------------------------------------------------- one task
 
+const title = (task) => `Tirion: ${task.what} (task ${task.id})`;
 async function build(task, hint) {
-  const subject = `Tirion: ${task.what} (task ${task.id})`;
+  const subject = title(task);
   if (done().includes(subject)) { say(`${task.id} is built already`); return true; }
   bring(task);
   for (const m of STRONG) if (!MODELS.includes(m) && order.includes(m)) order.splice(order.indexOf(m), 1); // they helped with the task before
@@ -351,5 +353,7 @@ const from = arg("only") ?? arg("from");
 const start = from ? tasks.findIndex((t) => t.id === from) : 0;
 if (start < 0) throw new Error(`no task ${from} in ${trackFile}`);
 const todo = arg("only") ? [tasks[start]] : tasks.slice(start);
-for (const [i, task] of todo.entries()) if (!(await build(task, i === 0 ? arg("hint") : undefined))) process.exit(3);
+const finished = done(), isBuilt = (task) => finished.includes(title(task));
+const next = todo.find((task) => !isBuilt(task)); // a hint is about the first part that isn't built yet
+for (const task of todo) if (!(await build(task, task === next ? arg("hint") : undefined))) process.exit(3);
 say(`all ${todo.length} task(s) of ${trackFile} are built`);
