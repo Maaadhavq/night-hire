@@ -159,7 +159,8 @@ function readTailState(eventsPath: string): { seq: number; prev: string; truncat
     const lastNl = content.lastIndexOf("\n");
     valid = lastNl === -1 ? "" : content.slice(0, lastNl + 1);
     truncatedChars = content.length - valid.length;
-    fs.writeFileSync(eventsPath, valid, "utf8");
+    // Only the half line goes, so a kill at this moment loses nothing else.
+    fs.truncateSync(eventsPath, Buffer.byteLength(valid, "utf8"));
   }
   const lines = valid.split("\n").filter(Boolean);
   if (lines.length === 0) {
