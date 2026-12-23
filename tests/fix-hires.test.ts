@@ -67,6 +67,8 @@ test("a version that worked before must still work; one that never did is only r
   assert.deepEqual(await newHires(job), { next: "go" });
   assert.deepEqual(w.ran, [IMAGE("3.14"), IMAGE("3.12"), IMAGE("3.12"), IMAGE("3.13")], "3.12 without the fix as well");
   assert.match(job.state.proven!.proofs[1], /`python:3\.12-slim`: still stops at step 2, as it does without this change/);
+  await newHires(job);
+  assert.equal(w.ran.length, 4, "after a restart nothing runs again, the new hire without the fix included");
   const { w: w2, job: job2 } = await start("broke", "e00000000005");
   w2.container = (read, image) => (image === IMAGE("3.12") && read("requirements.txt").includes("2.12.0") ? noModule : run());
   assert.deepEqual(await newHires(job2), { next: "retry" });
