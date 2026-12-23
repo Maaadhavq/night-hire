@@ -61,7 +61,12 @@ const testPath = (t) => path.join("tests", t);
 const done = () => git("log", "--format=%s", "-300").out.split("\n");
 /** Puts the task and its tests into the repo, as a commit of their own: the tests are red until Tirion has done its part. */
 function bring(task) {
-  const copy = (from, to) => { if (path.resolve(from) !== path.resolve(REPO, to)) fs.cpSync(from, path.join(REPO, to), { recursive: true }); };
+  const plain = (p) => (fs.statSync(p).isDirectory() ? fs.readdirSync(p).forEach((f) => plain(path.join(p, f))) : fs.chmodSync(p, 0o644)); // files from a Windows folder arrive as programs
+  const copy = (from, to) => {
+    if (path.resolve(from) === path.resolve(REPO, to)) return;
+    fs.cpSync(from, path.join(REPO, to), { recursive: true });
+    plain(path.join(REPO, to));
+  };
   const spec = path.join("docs", "tirion-prompts", task.spec);
   copy(path.join(INBOX, task.spec), spec);
   for (const t of [...task.tests, ...(task.brings ?? [])]) copy(path.join(TESTS_FROM, t), testPath(t));
@@ -124,19 +129,24 @@ async function tirion(state, text) {
   return { ok: r.code === 0, tail: out.slice(-2500) };
 }
 
+/** The free models left, the next one to use first. One that is used up is taken out, one that is overloaded goes to the end. */
+const order = [...new Set([arg("model") ?? MODELS[0], ...MODELS])];
 /** Keeps one Tirion session going over limits and permission questions. False: no free model is left. */
 async function work_on(state, text) {
   let said = text, waits = 0, nudges = 0, retries = 0;
+  const goOnWithNext = (why) => {
+    say(`${state.task.id} ${state.model} ${why}; a new session goes on with ${order[0]}`);
+    Object.assign(state, { model: order[0], session: null });
+    said = `${state.prompt}\n\nAn earlier session was cut off. Files of this task that are already there are its work: read them first and go on from there.`;
+  };
   for (;;) {
     const t = await tirion(state, said);
     if (t.ok) return true;
     const wait = minuteLimit(t.tail);
     if (usedUp(t.tail)) {
-      state.models.shift();
-      if (state.models.length === 0) { say(`${state.task.id} no free model is left for today`); return false; }
-      say(`${state.task.id} ${state.model}'s free quota for today is used up; a new session goes on with ${state.models[0]}`);
-      Object.assign(state, { model: state.models[0], session: null });
-      said = `${state.prompt}\n\nAn earlier session was cut off by a quota. Files of this task that are already there are its work: read them first and go on from there.`;
+      order.shift();
+      if (order.length === 0) { say(`${state.task.id} no free model is left for today`); return false; }
+      goOnWithNext("has used up its free quota for today");
     } else if (wait !== null && waits++ < 25) {
       say(`${state.task.id} per-minute limit: waiting ${wait} s`);
       await sleep(wait);
@@ -145,7 +155,12 @@ async function work_on(state, text) {
       const what = /permission: ([^\n]+)/.exec(t.tail)?.[1] ?? "that";
       say(`${state.task.id} permission refused: ${what.slice(0, 140)}`);
       said = `Not allowed: ${what}. Stay inside this folder, without the network and without installing anything. Everything you need is in the task. Go on where you stopped.`;
-    } else if (busy(t.tail) && retries++ < 8) {
+    } else if (busy(t.tail) && ++retries < 16) {
+      if (retries % 3 === 0 && order.length > 1) {
+        order.push(order.shift());
+        goOnWithNext("stays overloaded");
+        continue;
+      }
       say(`${state.task.id} the model is overloaded: trying again in a minute`);
       await sleep(60);
       said = state.session ? "The model was overloaded. Go on where you stopped." : said;
@@ -198,8 +213,7 @@ async function build(task, hint) {
   if (done().includes(subject)) { say(`${task.id} is built already`); return true; }
   bring(task);
   const already = git("status", "--porcelain", "-uall", "--", ...task.writes).out.trim();
-  const models = [...new Set([arg("model") ?? MODELS[0], ...MODELS])];
-  const state = { task, models, model: models[0], session: null, said: "", prompt: promptFor(task, hint) };
+  const state = { task, model: order[0], session: null, said: "", prompt: promptFor(task, hint) };
   say(`${task.id} ${task.what}: ${state.prompt.length} characters for Tirion, ${state.model}`);
   let text = already ? `${state.prompt}\n\nFiles of this task that are already there are from an earlier session: read them first and go on from there.` : state.prompt;
   for (let round = 1; round <= ROUNDS; round++) {
