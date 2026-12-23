@@ -18,6 +18,9 @@ const { tirionTurn } = await import("../src/fix/tirion.js");
 const { checkpointPath } = await import("../src/runner.js");
 const { saveJson } = await import("../src/state.js");
 
+// Made-up keys, put together here so that no file of the project holds anything that looks like one.
+const GOOGLE_KEY = ["AIza", "SyFAKEFAKEFAKEFAKEFAKE_1"].join("");
+const GITHUB_KEY = ["ghp", "abcdefghijklmnopqrstuvwxyz0123"].join("_");
 const raise = (dir: string) => setFile(dir, "requirements.txt", "pydantic==2.12.0\n");
 const start = async (name: string, fp: string) => {
   const w = world(tmp, name, { "requirements.txt": "pydantic==2.10.4\n" });
@@ -64,7 +67,7 @@ test("a commit that was sent back gets another turn with the feedback", async ()
 
 test("Tirion's own files never get into the commit, and keys never into the record", async () => {
   const { w, job } = await start("own", "c00000000004");
-  w.turns = [(dir) => { raise(dir); fs.mkdirSync(path.join(dir, ".tirion")); setFile(dir, ".tirion/state.json", "{}"); setFile(dir, ".night-hire-task.lock", "1"); return { stdoutTail: "used AIzaSyFAKEFAKEFAKEFAKEFAKE_1 and ghp_abcdefghijklmnopqrstuvwxyz0123" }; }];
+  w.turns = [(dir) => { raise(dir); fs.mkdirSync(path.join(dir, ".tirion")); setFile(dir, ".tirion/state.json", "{}"); setFile(dir, ".night-hire-task.lock", "1"); return { stdoutTail: `used ${GOOGLE_KEY} and ${GITHUB_KEY}` }; }];
   await tirionTurn(job);
   assert.equal(git(job, "show", "--name-only", "--format=", "HEAD").out.trim(), "requirements.txt");
   assert.equal(loadRecord("c00000000004").tirionTail, "used [key] and [key]");
@@ -104,7 +107,7 @@ test("an overloaded model rests and the next one goes on; a permission question 
   w.turns = [
     () => ({ status: "failed", stdoutTail: "UNAVAILABLE: 503 This model is currently experiencing high demand." }),
     () => ({ status: "failed", stdoutTail: "tirion requested permission: shell" }),
-    (dir) => { raise(dir); return { status: "failed", durationMs: 61_000, stdoutTail: "wrote it\nerror: limit reached with AIzaSyFAKEFAKEFAKEFAKEFAKE_1\nbye" }; },
+    (dir) => { raise(dir); return { status: "failed", durationMs: 61_000, stdoutTail: `wrote it\nerror: limit reached with ${GOOGLE_KEY}\nbye` }; },
   ];
   assert.deepEqual(await tirionTurn(job), { next: "go" });
   assert.deepEqual(w.asked.map((a) => [a.model, a.resume]), [["gemini-3.5-flash-lite", undefined], ["gemini-3.1-flash-lite", undefined], ["gemini-3.1-flash-lite", "sess_2"]]);
