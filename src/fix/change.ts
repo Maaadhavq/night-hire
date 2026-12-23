@@ -1,7 +1,7 @@
 // Describe code diffs in a few words for commit messages and pull request titles.
 
 function getPackageName(line: string): string {
-  const clean = line.replace(/^[+-]\s*/, "").replace(/#.*$/, "").trim();
+  const clean = line.replace(/^[+-]/, "").split("#", 1)[0].trim();
   let endIdx = clean.length;
   for (const char of [" ", "[", "<", "=", ">", "!", "~", ";"]) {
     const idx = clean.indexOf(char);
@@ -63,13 +63,13 @@ export function describeChange(diff: string): string {
         if (seenPkgs.has(pkg)) continue;
         seenPkgs.add(pkg);
 
-        const addedClean = addLine.replace(/#.*$/, "").trim();
+        const addedClean = addLine.split("#", 1)[0].trim();
         const remLine = removedLines.find(r => getPackageName(r) === pkg);
 
         if (!remLine) {
           reqParts.push(`add ${addedClean}`);
         } else {
-          const remClean = remLine.replace(/#.*$/, "").trim();
+          const remClean = remLine.split("#", 1)[0].trim();
           if (remClean.includes("==") && addedClean.includes("==")) {
             const [pName, oldVer] = remClean.split("==");
             const [, newVer] = addedClean.split("==");

@@ -72,7 +72,7 @@ export async function openIssuesOf(project: string): Promise<Issue[]> {
 }
 
 function parseEffort(effort: string): number {
-  const match = effort.match(/(?:(\d+)h)?(?:(\d+)min)?/);
+  const match = /^(?:(\d{1,9})h)?(?:(\d{1,9})min)?/.exec(effort);
   if (!match) return 0;
   const h = Number.parseInt(match[1] || "0", 10);
   const m = Number.parseInt(match[2] || "0", 10);

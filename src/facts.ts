@@ -73,13 +73,13 @@ export async function factsFor(
     const facts = name && PACKAGE_OF[name] ? [`the import \`${name}\` comes from the PyPI package \`${PACKAGE_OF[name]}\``] : [];
     const elsewhere = name ? listedElsewhere(name, f.files ?? {}, f.installed ?? []) : null;
     if (elsewhere) facts.push(elsewhere);
-    if (name === "psycopg" && /^\s*psycopg2/im.test(f.requirements)) {
+    if (name === "psycopg" && /^[ \t]{0,99}psycopg2/im.test(f.requirements)) {
       facts.push("since SQLAlchemy 2.1 a plain `postgresql://` address uses psycopg (version 3), not psycopg2, so the project now needs both or a cap on SQLAlchemy");
     }
     return facts;
   }
   if (f.cause === "missing-system-library") {
-    const lib = /([\w.+-]+\.so(?:\.\d+)*): cannot open shared object file/.exec(f.output)?.[1] ?? /fatal error: (\S+?\.h): No such file/.exec(f.output)?.[1];
+    const lib = /([\w.+-]{1,99}\.so(?:\.\d{1,9}){0,9}): cannot open shared object file/.exec(f.output)?.[1] ?? /fatal error: (\S{1,200}\.h): No such file/.exec(f.output)?.[1];
     return lib && APT_OF[lib] ? [`\`${lib}\` is in the Debian and Ubuntu package \`${APT_OF[lib]}\``] : [];
   }
   if (f.cause === "tests-fail" || f.cause === "unknown") {
