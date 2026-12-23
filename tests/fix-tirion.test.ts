@@ -134,6 +134,37 @@ test("a per-minute limit is waited out in the same session", async () => {
   assert.deepEqual(w.asked.map((a) => a.resume), [undefined, "sess_1"]);
 });
 
+// What Google and Tirion said on 23 December, 19:21, shortened: the free limit was smaller than one request.
+const atLimit = (steps: string) => () => ({
+  status: "failed",
+  stdoutTail: `tirion: failed after 51s, ${steps}, gemma-4-26b-a4b-it, session sess_1\nerror: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): Quota exceeded for metric: free_tier_input_token_count, limit: 16000, model: gemma-4-26b, description: Generate content input tokens per minute limit exceeded on Free Tier. Please retry in 58.9s.`,
+});
+
+test("a limit that not even one request fits into: one wait, then this model rests and the next one goes on", async () => {
+  const [first, second] = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"], night = "night-20261226-0200";
+  const w = world(tmp, "tight", { "requirements.txt": "pydantic==2.10.4\n" });
+  const job = await jobIn(w, "c0000000000b", {}, { nightId: night });
+  const naps: number[] = [];
+  (w.ops as any).sleep = async (ms: number) => { naps.push(ms); };
+  const stuck = atLimit("no tool calls"), slow = atLimit("2 tool calls");
+  w.turns = [stuck, stuck, stuck, slow, slow, raise];
+  assert.deepEqual(await tirionTurn(job), { next: "go" });
+  assert.deepEqual(w.asked.map((a) => [a.model, a.resume !== undefined]), [[first, false], [first, true], [second, false], [second, true], [second, true], [second, true]], "a model that gets somewhere keeps its session");
+  assert.deepEqual(naps, [64_000, 64_000, 64_000, 64_000]);
+  assert.deepEqual([first, second].map((m) => isResting(night, m)), [true, false]);
+  assert.ok(w.events.includes(`FIX ${first} stays at its per-minute limit; Tirion continues on the next model`), w.events.join("\n"));
+});
+
+test("every free model at its limit: the fix waits, and is not handed to a person", async () => {
+  const w = world(tmp, "full", { "requirements.txt": "pydantic==2.10.4\n" });
+  const job = await jobIn(w, "c0000000000c", {}, { nightId: "night-20261227-0200" });
+  (w.ops as any).sleep = async () => {};
+  w.turns = Array(8).fill(atLimit("no tool calls"));
+  await assert.rejects(tirionTurn(job), (e: any) => e.constructor.name === "Pause");
+  assert.equal(w.asked.length, 8, "each of the four models twice");
+  assert.equal(loadRecord("c0000000000c").status, "waiting");
+});
+
 test("without a free model the fix waits where it is and gives its place back", async () => {
   const { w, job } = await start("wait", "c00000000007");
   countFix(NIGHT, "wait", 1);
