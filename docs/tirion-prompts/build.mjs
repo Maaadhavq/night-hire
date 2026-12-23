@@ -108,7 +108,7 @@ function promptFor(task, hint) {
   return [
     fs.readFileSync(path.join(REPO, "docs", "tirion-prompts", task.spec), "utf8").trim(),
     `Files you write: ${task.writes.join(", ")}`,
-    "How to work: write each file whole, in one go. Then run the types and the tests, and correct what fails. The rules for this repository are in AGENTS.md. The files you need are below, so don't search for them; read others only when something is missing.",
+    "How to work: write each file whole, in one go. Then run the types and the tests of this task, and correct what fails. Don't run the other tests: the build script does that after you. The rules for this repository are in AGENTS.md. The files you need are below, so don't search for them; read others only when something is missing.",
     ...(hint ? [`A hint from the reviewer: ${hint}`] : []),
     "## Files you need",
     ...shown,
@@ -135,6 +135,7 @@ async function tirion(state, text) {
   const out = clean(r.out);
   state.session = /sess_[a-z0-9]+/.exec(out)?.[0] ?? state.session;
   state.said += `\n===== ${new Date().toISOString()} ${state.model}\n----- to Tirion\n${text.length > 3000 ? `${text.slice(0, 3000)}\n[… ${text.length - 3000} more characters: the files named in the task]` : text}\n----- from Tirion\n${out.trim()}\n`;
+  fs.writeFileSync(path.join(work, `${state.task.id}.log`), state.said);
   const calls = /\b(\d{1,5}) tool calls?/.exec(out)?.[1] ?? "?";
   say(`${state.task.id} Tirion ${r.code === 0 ? "finished" : `stopped (exit ${r.code})`} after ${Math.round((Date.now() - began) / 1000)} s, ${calls} tool calls, ${state.model}, ${state.session}`);
   return { ok: r.code === 0, tail: out.slice(-2500) };
@@ -183,8 +184,12 @@ async function work_on(state, text) {
 
 // ---------------------------------------------------------------- the checks
 
-/** Takes back changes to files the task doesn't name. */
-function tidy(task) {
+/** Takes back commits that Tirion made itself, and changes to files the task doesn't name: a test, for example. */
+function tidy(task, head) {
+  if (git("rev-parse", "HEAD").out.trim() !== head) {
+    git("reset", "-q", head);
+    say(`${task.id} Tirion had made commits of its own: taken back, the files of the task stay`);
+  }
   const changed = git("status", "--porcelain", "-uall").out.split("\n").filter(Boolean).map((l) => l.slice(3).replaceAll('"', "").split(" -> ").pop());
   const foreign = changed.filter((f) => !task.writes.includes(f) && !f.startsWith("node_modules") && !f.startsWith(".tirion"));
   for (const f of foreign) {
@@ -216,7 +221,13 @@ async function check(task) {
   if (tests.code !== 0) wrong.push(`\`node --import tsx --test ${own.join(" ")}\` fails:\n${failures(tests.out)}`);
   if (wrong.length === 0 && process.env.NH_BUILD_REHEARSAL !== "1") { // a rehearsal with a stand-in for Tirion runs them once, at its end
     const all = fs.readdirSync(path.join(REPO, "tests")).filter((f) => f.endsWith(".test.ts")).map(testPath);
-    const results = await testRun(all, true);
+    let results = await testRun(all, true);
+    // Some tests watch the ports of this computer, and other build folders are at work on it: what fails has to fail again when it runs alone.
+    const red = [...new Set([...results.out.matchAll(/^test at (tests\/[\w.-]+)/gm)].map((m) => m[1]))];
+    if (results.code !== 0 && red.length) {
+      results = await testRun(red, true);
+      if (results.code === 0) say(`${task.id} ${red.join(", ")} failed once, but passes alone: another program was in its way`);
+    }
     if (results.code !== 0) wrong.push(`Your task's own tests pass, but other tests in this repository fail now:\n${failures(results.out)}`);
   }
   return wrong.length ? wrong.join("\n\n") : null;
@@ -233,21 +244,31 @@ async function build(task, hint) {
   if (order.length === 0) { say(`${task.id} no free model is left for today`); return false; }
   const already = git("status", "--porcelain", "-uall", "--", ...task.writes).out.trim();
   const state = { task, model: order[0], session: null, said: "", prompt: promptFor(task, hint) };
+  const finish = (rounds) => {
+    const log = path.join("docs", "tirion-sessions", `${task.spec.replace(/\.md$/, "")}.log`);
+    fs.mkdirSync(path.join(REPO, path.dirname(log)), { recursive: true });
+    fs.writeFileSync(path.join(REPO, log), state.said.trimStart());
+    commit([...task.writes, log], subject, `Task: docs/tirion-prompts/${task.spec}\nTirion session: ${state.session}\nModel: ${state.model}\nRounds: ${rounds}`);
+    say(`${task.id} GREEN after ${rounds} round(s): committed ${git("log", "-1", "--format=%h").out.trim()}`);
+    return true;
+  };
+  const earlier = path.join(work, `${task.id}.log`);
+  if (already && fs.existsSync(earlier)) { // this script was stopped while Tirion was at work: its log goes on, and perhaps the files are done
+    state.said = fs.readFileSync(earlier, "utf8");
+    const before = [...state.said.matchAll(/^=====\s\S+ (\S+)$/gm)];
+    if (!(await check(task))) {
+      Object.assign(state, { session: [...state.said.matchAll(/sess_[a-z0-9]+/g)].at(-1)?.[0], model: before.at(-1)?.[1] ?? state.model });
+      return finish(before.length);
+    }
+  }
   say(`${task.id} ${task.what}: ${state.prompt.length} characters for Tirion, ${state.model}`);
   let text = already ? `${state.prompt}\n\nFiles of this task that are already there are from an earlier session: read them first and go on from there.` : state.prompt;
   for (let round = 1; round <= ROUNDS; round++) {
+    const head = git("rev-parse", "HEAD").out.trim();
     if (!(await work_on(state, text))) return false;
-    const foreign = tidy(task);
+    const foreign = tidy(task, head);
     const wrong = await check(task);
-    fs.writeFileSync(path.join(work, `${task.id}.log`), state.said);
-    if (!wrong) {
-      const log = path.join("docs", "tirion-sessions", `${task.spec.replace(/\.md$/, "")}.log`);
-      fs.mkdirSync(path.join(REPO, path.dirname(log)), { recursive: true });
-      fs.writeFileSync(path.join(REPO, log), state.said.trimStart());
-      commit([...task.writes, log], subject, `Task: docs/tirion-prompts/${task.spec}\nTirion session: ${state.session}\nModel: ${state.model}\nRounds: ${round}`);
-      say(`${task.id} GREEN after ${round} round(s): committed ${git("log", "-1", "--format=%h").out.trim()}`);
-      return true;
-    }
+    if (!wrong) return finish(round);
     say(`${task.id} round ${round} is red: ${wrong.split("\n").find((l) => /error TS|✖ (?!failing)|missing/.test(l))?.trim().slice(0, 170) ?? wrong.slice(0, 170)}`);
     const better = round === 3 ? helpers() : [];
     if (better.length) {
