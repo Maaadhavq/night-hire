@@ -126,12 +126,22 @@ function minuteLimit(s) {
 const busy = (s) => !/RESOURCE_EXHAUSTED/i.test(s) && /high demand|overloaded|UNAVAILABLE|server error|\b50[023]\b|stopped: no answer/i.test(s);
 const clean = (s) => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/(AQ\.|AIza|github_pat_|ghp_)[\w.-]+/g, "[key]").replaceAll(os.homedir(), "~");
 
+/** Waits until no other build folder on this computer works with this model: its free requests per minute are just enough for one session. */
+async function myTurn(model) {
+  const file = path.join(work, "..", `turn-${model}`);
+  for (;;) {
+    try { fs.writeFileSync(file, String(process.pid), { flag: "wx" }); return () => fs.rmSync(file, { force: true }); } catch { /* somebody has it */ }
+    try { process.kill(Number(fs.readFileSync(file, "utf8")), 0); await sleep(2); } catch { fs.rmSync(file, { force: true }); } // its owner is gone
+  }
+}
 async function tirion(state, text) {
   const how = state.session ? ["--resume", state.session] : ["--mode", "build"];
+  const free = await myTurn(state.model);
   const began = Date.now();
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", "google",
     "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "60", "-C", REPO], 2400,
     (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, 200);
+  free();
   const out = clean(r.out);
   state.session = /sess_[a-z0-9]+/.exec(out)?.[0] ?? state.session;
   state.said += `\n===== ${new Date().toISOString()} ${state.model}\n----- to Tirion\n${text.length > 3000 ? `${text.slice(0, 3000)}\n[… ${text.length - 3000} more characters: the files named in the task]` : text}\n----- from Tirion\n${out.trim()}\n`;
@@ -184,8 +194,12 @@ async function work_on(state, text) {
 
 // ---------------------------------------------------------------- the checks
 
-/** Takes back changes to files the task doesn't name. */
-function tidy(task) {
+/** Takes back commits that Tirion made itself, and changes to files the task doesn't name: a test, for example. */
+function tidy(task, head) {
+  if (git("rev-parse", "HEAD").out.trim() !== head) {
+    git("reset", "-q", head);
+    say(`${task.id} Tirion had made commits of its own: taken back, the files of the task stay`);
+  }
   const changed = git("status", "--porcelain", "-uall").out.split("\n").filter(Boolean).map((l) => l.slice(3).replaceAll('"', "").split(" -> ").pop());
   const foreign = changed.filter((f) => !task.writes.includes(f) && !f.startsWith("node_modules") && !f.startsWith(".tirion"));
   for (const f of foreign) {
@@ -248,20 +262,24 @@ async function build(task, hint) {
     say(`${task.id} GREEN after ${rounds} round(s): committed ${git("log", "-1", "--format=%h").out.trim()}`);
     return true;
   };
-  const earlier = path.join(work, `${task.id}.log`);
-  if (already && fs.existsSync(earlier)) { // this script was stopped while Tirion was at work: its log goes on, and perhaps the files are done
-    state.said = fs.readFileSync(earlier, "utf8");
-    const before = [...state.said.matchAll(/^=====\s\S+ (\S+)$/gm)];
-    if (!(await check(task))) {
-      Object.assign(state, { session: [...state.said.matchAll(/sess_[a-z0-9]+/g)].at(-1)?.[0], model: before.at(-1)?.[1] ?? state.model });
-      return finish(before.length);
+  let text = state.prompt;
+  if (already) { // this script was stopped while Tirion was at work: its log goes on, and perhaps the files are done
+    const earlier = path.join(work, `${task.id}.log`);
+    if (fs.existsSync(earlier)) state.said = fs.readFileSync(earlier, "utf8");
+    const sessions = [...state.said.matchAll(/sess_[a-z0-9]+/g)].map((m) => m[0]), models = [...state.said.matchAll(/^=====\s\S+ (\S+)$/gm)].map((m) => m[1]);
+    const wrong = await check(task);
+    if (!wrong && sessions.length) {
+      Object.assign(state, { session: sessions.at(-1), model: models.at(-1) });
+      return finish(new Set(sessions).size);
     }
+    text += "\n\nAn earlier session wrote the files of this task. Read them first and go on from there.";
+    if (wrong) text += ` What is still wrong:\n\n${wrong}`;
   }
   say(`${task.id} ${task.what}: ${state.prompt.length} characters for Tirion, ${state.model}`);
-  let text = already ? `${state.prompt}\n\nFiles of this task that are already there are from an earlier session: read them first and go on from there.` : state.prompt;
   for (let round = 1; round <= ROUNDS; round++) {
+    const head = git("rev-parse", "HEAD").out.trim();
     if (!(await work_on(state, text))) return false;
-    const foreign = tidy(task);
+    const foreign = tidy(task, head);
     const wrong = await check(task);
     if (!wrong) return finish(round);
     say(`${task.id} round ${round} is red: ${wrong.split("\n").find((l) => /error TS|✖ (?!failing)|missing/.test(l))?.trim().slice(0, 170) ?? wrong.slice(0, 170)}`);
