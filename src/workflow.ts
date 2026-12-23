@@ -14,7 +14,11 @@ export function checkWorkflow() {
         owner: "{{input.owner}}",
         repo: "{{input.repo}}",
         runId: "{{input.runId}}",
-        retry: { maxAttempts: 3, backoffMs: 5000 },
+      },
+      retry: {
+        maxAttempts: 3,
+        backoffMs: 5000,
+
       },
     }),
     toolStep("read", "read_readme", {
