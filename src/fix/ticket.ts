@@ -6,6 +6,7 @@ import { loadJson, saveJson } from "../state.js";
 import { forgetFlow, goesOn, runFlow } from "./flow.js";
 import { loadRecord } from "./records.js";
 import { saveState } from "./job.js";
+import { canDesign, fixModels, isResting } from "./models.js";
 import type { CheckResult } from "../runner.js";
 import type { FixOps, Issue, JobState } from "./types.js";
 import type { EventFn } from "../tools.js";
@@ -101,6 +102,7 @@ export async function tryTicket(
   if (!ops.openIssues) return;
 
   const { nightId, owner, event } = ctx;
+  if (!fixModels().some((m) => canDesign(m) && !isResting(nightId, m))) return; // nobody is free who can work out a change
   const repo = r.repo;
   const ticketsFile = path.join(workDir, "fixes", `tickets-${nightId}.json`);
   const ticketsMap = loadJson(ticketsFile, {});

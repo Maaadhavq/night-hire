@@ -4,6 +4,7 @@ import { checkFix } from "../guard.js";
 import { tryAgain, handOver } from "./handover.js";
 import { wholeDiff, fileAt, readmeAt, planAt } from "./job.js";
 import { stepCheck, machine } from "./task.js";
+import { brokenFile } from "./parses.js";
 
 function getSilencedLine(line: string): string | null {
   const silencingPatterns = [
@@ -37,6 +38,13 @@ export function guardFix(job: Job): Answer {
         });
       }
     }
+  }
+
+  // A new hire can pass although a file is broken: the setup may never load it
+  const broken = brokenFile(job);
+  if (broken) {
+    job.log("GUARD", `rejected ${job.state.fp}: ${broken}`);
+    return tryAgain(job, { by: "guard", progress: false, feedback: `The crew's guard refused your change: ${broken}. Read the lines around it and correct exactly that.` });
   }
 
   // 2. Run checkFix

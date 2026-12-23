@@ -2,7 +2,7 @@
 import { type Job, type Answer, Pause } from "./types.js";
 import { git, headSha, lastTurn, filesAt, fileAt, planAt, wholeDiff } from "./job.js";
 import { saveRecord, loadRecord, countFix } from "./records.js";
-import { fixModels, dailyQuotaUsedUp, perMinuteWait, overloaded, rest, isResting, tirionBudget, takeSession } from "./models.js";
+import { canDesign, fixModels, dailyQuotaUsedUp, perMinuteWait, overloaded, rest, isResting, tirionBudget, takeSession } from "./models.js";
 import { fixTask, ticketTask, pythonOf } from "./task.js";
 import { describeChange } from "./change.js";
 import { factsFor } from "../facts.js";
@@ -97,7 +97,7 @@ async function runSession(job: Job, model: string, task: string) {
 
 async function tryModels(job: Job, task: string) {
   const nightId = job.state.nightId;
-  for (const model of fixModels()) {
+  for (const model of fixModels().filter((m) => !job.state.ticket || canDesign(m))) {
     if (isResting(nightId, model)) {
       continue;
     }
