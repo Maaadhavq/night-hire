@@ -43,7 +43,9 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nh-script-"));
 const PORT = 30_000 + (process.pid % 10_000);
 const env = { NH_SERVER_WAIT: "4", NH_SCRIPT_WAIT: "2" };
 const run = (...steps: Step[]) => inShell(toShellScript(steps), { env, cwd: dir });
-const alive = (name: string) => spawnSync("pgrep", ["-f", path.join(dir, name)], { encoding: "utf8" }).stdout.trim() !== "";
+// Read from /proc: a bare container has no pgrep.
+const commandLine = (pid: string) => { try { return fs.readFileSync(`/proc/${pid}/cmdline`, "utf8"); } catch { return ""; } };
+const alive = (name: string) => fs.readdirSync("/proc").some((entry) => /^\d+$/.test(entry) && commandLine(entry).includes(path.join(dir, name)));
 const program = (name: string, text: string) => { fs.writeFileSync(path.join(dir, name), text); return `python3 ${path.join(dir, name)}`; };
 test.after(() => { spawnSync("pkill", ["-9", "-f", dir]); });
 
