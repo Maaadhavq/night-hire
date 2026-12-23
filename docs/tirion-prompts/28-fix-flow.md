@@ -59,7 +59,7 @@ Omega's types are stricter than its API: cast an argument to `any` where the typ
 - `tryFix(r: CheckResult, ctx: { nightId: string; event: EventFn; owner: string }, ops = defaultOps): Promise<void>`:
   1. Only a failure with a `fingerprint` that is `confident` and whose `fixKind` is `doc` or `code`.
   2. `goesOn(r.fingerprint, …)`: run the flow; it resumes.
-  3. `claim(r, nightId, log)`; null: nothing to do. When its record has a pull request, log `VERIFY`, `PR #<n> was proven with an older, weaker check: brand-new new hires try it again`.
+  3. `claim(r, nightId, log)`; null: nothing to do. Else it returns `{ fp, record }`: go on with this `fp`, under which the same problem may have been tried before; `record` is null when nobody tried it yet, and that is the usual case. When the record has a pull request, log `VERIFY`, `PR #<n> was proven with an older, weaker check: brand-new new hires try it again`.
   4. Forget an old checkpoint, save a new `JobState` (branch: the record's, else `night-hire/<repo>/<fp>`; `defaultBranch: "main"`, everything else empty), and run the flow.
 
 Tests: `node --import tsx --test tests/fix-flow.test.ts tests/fixer-loop.test.ts tests/fixer.test.ts`
