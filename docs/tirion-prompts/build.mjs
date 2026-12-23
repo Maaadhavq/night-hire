@@ -154,6 +154,11 @@ async function myTurn(model) {
 }
 /** "gemma-4-26b-a4b-it" is one of Google's models; "ollama/qwen3-8b-16k:latest" runs on this computer. */
 const providerOf = (model) => /^([a-z_]+)\//.exec(model)?.[1] ?? "google";
+/** Gemma refuses this setting. The model on this computer thinks only before it writes a whole file: an exact replacement takes it 25 seconds without, 110 with it. */
+function effortFor(state) {
+  if (providerOf(state.model) === "ollama") return state.tools?.length === 1 ? [] : ["--reasoning-effort", "off"];
+  return state.model.startsWith("gemma") ? [] : ["--reasoning-effort", EFFORT];
+}
 async function tirion(state, text) {
   const how = state.session ? ["--resume", state.session] : ["--mode", "build"];
   // The message holds all the files it needs. A small model would still go on reading until its requests are used up: for new files it gets the one tool that writes.
@@ -161,8 +166,7 @@ async function tirion(state, text) {
   const small = SMALL ? ["--instructions-file", path.join(INBOX, "instructions.md")] : [];
   const began = Date.now();
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", providerOf(state.model),
-    "--build-base-model", state.model.replace(/^[a-z_]+\//, ""), ...(/^(gemma|ollama\/)/.test(state.model) ? [] : ["--reasoning-effort", EFFORT]),
-    ...(providerOf(state.model) === "ollama" ? ["--max-output-tokens", "2500"] : []), "--no-subagents", "--no-memory-auto-save", "--max-model-requests", String(state.requests ?? 16), ...small,
+    "--build-base-model", state.model.replace(/^[a-z_]+\//, ""), ...effortFor(state), ...(providerOf(state.model) === "ollama" ? ["--max-output-tokens", state.tools?.length === 1 ? "6000" : "2500"] : []), "--no-subagents", "--no-memory-auto-save", "--max-model-requests", String(state.requests ?? 16), ...small,
     ...tools.flatMap((t) => ["--allow-tool", t]), "-C", REPO], 2400,
     (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, state.patience ?? 200);
   const out = clean(r.out);
@@ -189,16 +193,17 @@ const gone = new Set(); // used up for today
 const helpers = () => STRONG.filter((m) => !order.includes(m) && !gone.has(m));
 /** Keeps one Tirion session going over limits and permission questions. False: no free model is left. */
 /** A tiny question first: a model that is overloaded refuses it at once, and the real request isn't wasted. */
-async function answers(model) {
+async function answers(model, times) {
   const body = JSON.stringify({ contents: [{ parts: [{ text: "Say yes." }] }], generationConfig: { maxOutputTokens: 8 } });
   const headers = { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" };
-  for (let n = 0; n < 90; n++) {
+  for (let n = 0; n < times; n++) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
     const status = await fetch(url, { method: "POST", headers, body, signal: AbortSignal.timeout(20_000) }).then((r) => r.status, () => 0);
-    if (status === 200) return;
+    if (status === 200) return true;
     if (n === 0) say(`${model} doesn't answer now (${status}): asking it every 10 s`);
     await sleep(10);
   }
+  return false;
 }
 async function work_on(state, text) {
   let said = text, waits = 0, nudges = 0, retries = 0, held = null, free = () => {};
@@ -216,7 +221,11 @@ async function work_on(state, text) {
   try {
     for (;;) {
       await mine();
-      if (SMALL && state.model.startsWith("gemma")) await answers(state.model);
+      if (SMALL && state.model.startsWith("gemma") && !(await answers(state.model, order.length > 1 ? 6 : 90))) {
+        order.push(order.shift());
+        goOnWithNext("doesn't answer");
+        continue;
+      }
       const t = await tirion(state, said);
       if (t.ok) return true;
       const wait = minuteLimit(t.tail);
@@ -333,7 +342,7 @@ function fileText(task, file, hint, model) {
 function repairText(task, wrong, hint, model) {
   const parts = hint ? [`${task.writes.join(" and ")} ${task.writes.length > 1 ? "are" : "is"} there already, from the task "${task.what}". The reviewer names what to change:\n\n${hint}`]
     : [pageOf(task), `The files of this task are there already: ${task.writes.join(", ")}.`, ...(wrong ? [`What is wrong now:\n\n${wrong.slice(0, 5000)}`] : [])];
-  const begin = "## Begin\n\n1: read_slice of the file you have to change, whole. 2: all corrections with apply_patch, in one answer. Then stop. Change only what is named here; everything else in the file stays as it is. Never change a test.";
+  const begin = "## Begin\n\n1: read_slice of the file you have to change, whole. 2: all corrections with apply_patch, in one answer. Then stop and run nothing: the build script runs the types and the tests. Change only what is named here; everything else in the file stays as it is. Never change a test.";
   const files = hint ? [] : filesFor(task, room(model) * 0.6 - parts.join("").length - begin.length - 200); // the rest is for the file it reads
   return [...parts, ...(files.length ? ["## Files you need", ...files] : []), begin].join("\n\n");
 }
@@ -344,7 +353,7 @@ async function buildInSteps(state, hint, wrong, finish) {
   const step = async (models, textFor, tools, requests) => {
     order.splice(0, order.length, ...new Set(models.filter((m) => !gone.has(m))));
     if (order.length === 0) { say(`${task.id} no free model is left for today`); return false; }
-    const patience = providerOf(order[0]) === "ollama" ? 300 : tools.length === 1 ? 180 : 75;
+    const patience = tools.length === 1 || providerOf(order[0]) === "ollama" ? 330 : 75; // a whole file takes Gemma three minutes
     Object.assign(state, { session: null, model: order[0], textFor, tools, requests, patience });
     const head = git("rev-parse", "HEAD").out.trim(), text = textFor(order[0]);
     say(`${task.id} ${tools.length === 1 ? "one new file" : "a correction"}: ${text.length} characters for Tirion, ${order[0]}`);
