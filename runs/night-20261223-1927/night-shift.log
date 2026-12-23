@@ -273,3 +273,13 @@
 2026-12-23 20:09:01 IST  FIX       job-finder                -           no free model can take 5d74be6928be right now; it is tried again with this repo's next check
 2026-12-23 20:09:01 IST  WAIT      -                         -           round 3 done (0 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 20:19 IST
 2026-12-23 20:19:27 IST  WAIT      -                         -           round 4 done (0 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 20:29 IST
+2026-12-23 20:29:54 IST  WAIT      -                         -           round 5 done (0 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 20:39 IST
+2026-12-23 20:40:18 IST  RESUME    job-finder                -           continued the fix 5d74be6928be after "branch"; skipped 1 finished step(s): branch
+2026-12-23 20:40:18 IST  FIX       job-finder                -           Tirion is fixing 5d74be6928be (a first ticket): Add "<th>" headers to this "<table>".
+2026-12-23 20:41:01 IST  FIX       job-finder                -           gemma-4-26b-a4b-it's per-minute limit: waiting 65 s, then the same Tirion session goes on
+2026-12-23 20:44:03 IST  FIX       job-finder                -           gemma-4-26b-a4b-it's per-minute limit: waiting 62 s, then the same Tirion session goes on
+2026-12-23 20:47:03 IST  FIX       job-finder                -           gemma-4-26b-a4b-it's per-minute limit: waiting 63 s, then the same Tirion session goes on
+2026-12-23 20:49:02 IST  FIX       job-finder                -           gemma-4-26b-a4b-it stays at its per-minute limit; Tirion continues on the next model
+2026-12-23 20:49:02 IST  FIX       job-finder                -           no free model can take 5d74be6928be right now; it is tried again with this repo's next check
+2026-12-23 20:49:02 IST  WAIT      -                         -           round 6 done (0 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 20:59 IST
+2026-12-23 20:59:28 IST  WAIT      -                         -           round 7 done (0 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 21:09 IST

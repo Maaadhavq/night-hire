@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Morning letter, Wed 23 Dec</title>
+<style>
+/* The morning letter's look, light and dark. Class names: letter, answer, works, fixed, needs, waiting, scroll, intro, legend, diary. */
+:root { --bg: #efeae0; --paper: #fdfbf6; --ink: #1f2430; --soft: #666b78; --line: #e4dccd;
+  --works: #2b7350; --works-bg: #e1f0e7; --fixed: #2b5a9e; --fixed-bg: #e0eaf7; --needs: #935408; --needs-bg: #faecd3; --kill: #b3372b; --quiet: #efeade; }
+@media (prefers-color-scheme: dark) { :root { --bg: #111318; --paper: #1a1d24; --ink: #e8e5de; --soft: #9da3b0; --line: #2d313c;
+  --works: #83cba4; --works-bg: #1c3228; --fixed: #93b8f0; --fixed-bg: #1b2a43; --needs: #e8b36b; --needs-bg: #392a14; --kill: #f08a7c; --quiet: #262a33; } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 16px; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 40px clamp(20px, 6vw, 56px); background: var(--paper); border: 1px solid var(--line); border-radius: 4px; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 14px; }
+header b { color: var(--ink); }
+.letter { font: 20px/1.55 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+.letter p { margin: 0 0 14px; }
+h1 { margin: 28px 0 14px; font: inherit; }
+h2 { margin: 36px 0 10px; font-size: 17px; }
+.answer { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 22px 0 28px; padding: 0; list-style: none; }
+.answer li { padding: 12px 14px; border-radius: 4px; font-size: 14px; }
+.answer b { display: block; font-size: 32px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.works { color: var(--works); background: var(--works-bg); } .fixed { color: var(--fixed); background: var(--fixed-bg); } .needs { color: var(--needs); background: var(--needs-bg); } .waiting { color: var(--soft); background: var(--quiet); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-weight: 600; } thead th { color: var(--soft); font-weight: 400; }
+th, td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); }
+tbody th { font-weight: 500; overflow-wrap: anywhere; }
+td span { display: inline-block; min-width: 64px; padding: 1px 8px; border-radius: 3px; text-align: center; white-space: nowrap; }
+ul, ol { margin: 0; padding-left: 20px; } li { margin: 0 0 10px; } .plain { padding: 0; list-style: none; }
+p.intro { margin: 0 0 12px; color: var(--soft); }
+a { color: var(--fixed); text-underline-offset: 2px; }
+code { font: 0.88em ui-monospace, Consolas, monospace; background: color-mix(in srgb, var(--line) 55%, transparent); padding: 1px 4px; border-radius: 3px; overflow-wrap: anywhere; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 4px 0 0; padding: 0; list-style: none; color: var(--soft); font-size: 13px; } .legend li { margin: 0; }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+.diary { margin: 20px 0 0; padding: 0; list-style: none; } .diary li { display: flex; gap: 14px; margin: 0 0 6px; } .diary time { color: var(--soft); font-variant-numeric: tabular-nums; }
+svg { display: block; width: 100%; height: auto; } svg text { fill: var(--soft); font: 11px system-ui, sans-serif; }
+footer { margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
+@media (max-width: 520px) { body { padding: 0; } main { border: 0; border-radius: 0; } .answer b { font-size: 26px; } .answer li { padding: 10px; } }
+
+</style>
+</head>
+<body>
+<main>
+<header><span><b>Night Hire</b> · morning letter</span><span>Wed 23 Dec, 19:27 to 20:19 IST, still running</span></header>
+<div class="letter">
+<h1>Good morning,</h1>
+<p>last night I had 39 first days at work, in 15 projects of yours. Each one on an empty machine, with nothing but the README.</p>
+<p><b>Can a stranger run it today? 7 yes · 4 fixed tonight · 4 need you</b></p>
+</div>
+<ul class="answer">
+<li class="works"><b>7</b> yes</li>
+<li class="fixed"><b>4</b> fixed tonight, for you to review</li>
+<li class="needs"><b>4</b> need you</li>
+</ul>
+<div class="scroll"><table><thead><tr><th scope="col">Project</th><th scope="col">Python 3.12</th><th scope="col">Python 3.13</th><th scope="col">Python 3.14</th></tr></thead><tbody><tr><th scope="row">beacon</th><td><span class="fixed"><a href="https://github.com/Maaadhavq/beacon/pull/1">fixed, #1</a></span></td><td><span class="fixed"><a href="https://github.com/Maaadhavq/beacon/pull/1">fixed, #1</a></span></td><td><span class="fixed"><a href="https://github.com/Maaadhavq/beacon/pull/1">fixed, #1</a></span></td></tr><tr><th scope="row">csv-to-json-converter</th><td><span class="works">works</span></td><td><span class="works">works</span></td><td><span class="works">works</span></td></tr><tr><th scope="row">employee-management-api</th><td><span class="fixed"><a href="https://github.com/Maaadhavq/employee-management-api/pull/1">fixed, #1</a></span></td><td><span class="fixed"><a href="https://github.com/Maaadhavq/employee-management-api/pull/1">fixed, #1</a></span></td><td><span class="fixed"><a href="https://github.com/Maaadhavq/employee-management-api/pull/1">fixed, #1</a></span></td></tr><tr><th scope="row">inventory-management-api</th><td><span class="works">works</span></td><td><span class="works">works</span></td><td><span class="fixed"><a href="https://github.com/Maaadhavq/inventory-management-api/pull/1">fixed, #1</a></span></td></tr><tr><th scope="row">job-finder</th><td><span class="works">works</span></td><td><span class="works">works</span></td><td><span class="works">works</span></td></tr><tr><th scope="row">linguistic-alpha</th><td><span class="works">works</span></td><td><span class="works">works</span></td><td><span class="works">works</span></td></tr><tr><th scope="row">mandate-retry-sequencer</th><td><span class="needs">needs you</span></td><td><span class="needs">needs you</span></td><td><span class="needs">needs you</span></td></tr><tr><th scope="row">onlabel</th><td><span class="works">works</span></td><td><span class="works">works</span></td><td><span class="works">works</span></td></tr><tr><th scope="row">PAD-peripheral-artery-disease-detection</th><td><span class="needs">needs you</span></td><td><span class="needs">needs you</span></td><td><span class="needs">needs you</span></td></tr><tr><th scope="row">sales-etl-pipeline</th><td><span class="works">works</span></td><td><span class="works">works</span></td><td><span class="works">works</span></td></tr><tr><th scope="row">sensor-data-pipeline</th><td><span class="fixed"><a href="https://github.com/Maaadhavq/sensor-data-pipeline/pull/1">fixed, #1</a></span></td><td><span class="fixed"><a href="https://github.com/Maaadhavq/sensor-data-pipeline/pull/1">fixed, #1</a></span></td><td><span class="fixed"><a href="https://github.com/Maaadhavq/sensor-data-pipeline/pull/1">fixed, #1</a></span></td></tr><tr><th scope="row">student-management-cli</th><td><span class="works">works</span></td><td><span class="works">works</span></td><td><span class="works">works</span></td></tr></tbody></table></div><div class="scroll"><table><thead><tr><th scope="col">Project</th><th scope="col">Node 22</th></tr></thead><tbody><tr><th scope="row">code-Tracker</th><td><span class="needs">needs you</span></td></tr><tr><th scope="row">got-quiz-app</th><td><span class="needs">needs you</span></td></tr><tr><th scope="row">sensor-dashboard</th><td><span class="works">works</span></td></tr></tbody></table></div><h2>Ready for your review (4)</h2>
+<p class="intro">I got stuck here. Tirion changed the project on a branch, and brand-new new hires tried again. Nothing is merged: that is your call.</p>
+<ul>
+<li><b>beacon</b> <a href="https://github.com/Maaadhavq/beacon/pull/1">#1</a>: raise pydantic from 2.10.4 to 2.12.0, change pandas to <code>pandas&gt;=2.0.0,&lt;3.0.0</code>, change numpy to numpy&gt;=2.1.0. New hires got through on Python 3.12, 3.13, 3.14; SonarQube passed.</li>
+<li><b>employee-management-api</b> <a href="https://github.com/Maaadhavq/employee-management-api/pull/1">#1</a>: raise pydantic from 2.10.4 to 2.12.0, add psycopg[binary]&gt;=3.0.0. New hires got through on Python 3.12, 3.13, 3.14; SonarQube passed.</li>
+<li><b>inventory-management-api</b> <a href="https://github.com/Maaadhavq/inventory-management-api/pull/1">#1</a>: raise psycopg2-binary from 2.9.10 to 2.9.11, raise pydantic from 2.10.4 to 2.12.0. New hires got through on Python 3.12, 3.13, 3.14; SonarQube passed.</li>
+<li><b>sensor-data-pipeline</b> <a href="https://github.com/Maaadhavq/sensor-data-pipeline/pull/1">#1</a>: raise pydantic from 2.10.4 to 2.12.0, add pydantic-core==2.41.1, add psycopg[binary]. New hires got through on Python 3.12, 3.13, 3.14; SonarQube passed.</li>
+</ul>
+<h2>Needs you (4)</h2>
+<ol>
+<li><b>code-Tracker</b>: The project has no README, so a newcomer has to guess how to run it (Node 22). Tirion found no safe change, so this one is yours.</li>
+<li><b>got-quiz-app</b>: The README never says how to install or run the project (Node 22). Tirion found no safe change, so this one is yours.</li>
+<li><b>mandate-retry-sequencer</b>: Setup needs the system library <code>libgomp.so.1</code>, which a clean machine doesn&#039;t have (Python 3.12, 3.13, 3.14). Tirion&#039;s fix would only have hidden the problem, so the guard refused it.</li>
+<li><b>PAD-peripheral-artery-disease-detection</b>: Setup needs the system library <code>libgomp.so.1</code>, which a clean machine doesn&#039;t have (Python 3.12, 3.13, 3.14). Tirion found no safe change, so this one is yours.</li>
+</ol>
+<h2>Works for a stranger (7)</h2>
+<ul>
+<li>csv-to-json-converter (Python 3.12, 3.13, 3.14)</li>
+<li>job-finder (Python 3.12, 3.13, 3.14)</li>
+<li>linguistic-alpha (Python 3.12, 3.13, 3.14)</li>
+<li>onlabel (Python 3.12, 3.13, 3.14)</li>
+<li>sales-etl-pipeline (Python 3.12, 3.13, 3.14)</li>
+<li>sensor-dashboard (Node 22)</li>
+<li>student-management-cli (Python 3.12, 3.13, 3.14)</li>
+</ul>
+<h2>How the night went</h2>
+<svg viewBox="0 0 760 96" role="img" aria-label="The night from 19:27 to 20:19: 39 first days, 6 Tirion sessions, 0 planned kills"><line x1="20" y1="74" x2="740" y2="74" stroke="var(--soft)" stroke-width="1"/><line x1="468.0145480111234" y1="24" x2="468.0145480111234" y2="74" stroke="var(--line)" stroke-width="2"/><text x="468.0145480111234" y="90" text-anchor="middle">20:00</text><line x1="22.60465850984525" y1="54" x2="22.60465850984525" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="24.848309858653437" y1="54" x2="24.848309858653437" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="26.996873459428613" y1="54" x2="26.996873459428613" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="29.000940972506577" y1="54" x2="29.000940972506577" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="33.666999314096756" y1="54" x2="33.666999314096756" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="34.3750301438131" y1="54" x2="34.3750301438131" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="35.455721044864674" y1="54" x2="35.455721044864674" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="39.53796858051692" y1="54" x2="39.53796858051692" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="45.01786617733075" y1="54" x2="45.01786617733075" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="135.48360386967255" y1="54" x2="135.48360386967255" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="143.45069864052618" y1="54" x2="143.45069864052618" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="149.9777267567329" y1="54" x2="149.9777267567329" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="160.62405866333998" y1="54" x2="160.62405866333998" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="160.9454459293633" y1="54" x2="160.9454459293633" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="187.17964288361625" y1="54" x2="187.17964288361625" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="225.62795429599106" y1="54" x2="225.62795429599106" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="228.29274182297482" y1="54" x2="228.29274182297482" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="255.03314120057993" y1="54" x2="255.03314120057993" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="262.5159410194419" y1="54" x2="262.5159410194419" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="266.5783786075873" y1="54" x2="266.5783786075873" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="267.42577824446965" y1="54" x2="267.42577824446965" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="268.4281615883176" y1="54" x2="268.4281615883176" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="272.2188533083098" y1="54" x2="272.2188533083098" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="276.9322224657105" y1="54" x2="276.9322224657105" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="288.1840395914101" y1="54" x2="288.1840395914101" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="292.40216006113894" y1="54" x2="292.40216006113894" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="299.852797847578" y1="54" x2="299.852797847578" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="326.3701605220763" y1="54" x2="326.3701605220763" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="329.0493976578298" y1="54" x2="329.0493976578298" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="356.1783050647756" y1="54" x2="356.1783050647756" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="363.766447192733" y1="54" x2="363.766447192733" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="368.2008456775957" y1="54" x2="368.2008456775957" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="368.9116732057836" y1="54" x2="368.9116732057836" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="369.9592698415884" y1="54" x2="369.9592698415884" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="373.98838010628106" y1="54" x2="373.98838010628106" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="379.0925878750821" y1="54" x2="379.0925878750821" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="392.00051661235653" y1="54" x2="392.00051661235653" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="396.3195512852675" y1="54" x2="396.3195512852675" y2="74" stroke="var(--works)" stroke-width="2"/><line x1="402.9104373499081" y1="54" x2="402.9104373499081" y2="74" stroke="var(--needs)" stroke-width="2"/><line x1="45.43550648241689" y1="38" x2="45.43550648241689" y2="74" stroke="var(--fixed)" stroke-width="2"/><line x1="150.4009604587621" y1="38" x2="150.4009604587621" y2="74" stroke="var(--fixed)" stroke-width="2"/><line x1="161.3372167735875" y1="38" x2="161.3372167735875" y2="74" stroke="var(--fixed)" stroke-width="2"/><line x1="180.83370099344296" y1="38" x2="180.83370099344296" y2="74" stroke="var(--fixed)" stroke-width="2"/><line x1="187.57793935760742" y1="38" x2="187.57793935760742" y2="74" stroke="var(--fixed)" stroke-width="2"/><line x1="551.7435052018916" y1="38" x2="551.7435052018916" y2="74" stroke="var(--fixed)" stroke-width="2"/></svg><ul class="legend">
+<li><i style="background: var(--works)"></i>got through</li>
+<li><i style="background: var(--needs)"></i>got stuck</li>
+<li><i style="background: var(--fixed)"></i>Tirion at work</li>
+</ul>
+<ul class="diary"><li><time>19:27</time><span>First day. Nobody is here to ask, so I read the README.</span></li><li><time>19:28</time><span>employee-management-api does not start, and I did exactly what the README says.</span></li><li><time>20:05</time><span>job-finder works, so I ask for something to do: one small problem from SonarQube&#039;s list.</span></li></ul><h2>What went wrong</h2>
+<ul>
+<li>Tirion was not right the first time: 1 change went back to it with what was still wrong.</li>
+<li>The guard refused 1 change from Tirion.</li>
+<li>Tirion&#039;s free models ran out of quota from 19:29 on.</li>
+</ul>
+<div class="letter">
+<p>See you tonight,<br>your new hire</p>
+<p>P.S. 4 of these pull requests share one line: raise pydantic from 2.10.4 to 2.12.0. If you start projects by copying an old one, fix that line there first.</p>
+</div>
+<footer>39 first days · slowest: employee-management-api, 2 min · 6 Tirion sessions · model bill: $0 (free tiers) · every line of the night log is chained by hash: <code>npx tsx src/cli.ts verify</code> checks it</footer>
+</main>
+</body>
+</html>
