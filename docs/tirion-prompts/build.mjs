@@ -152,11 +152,12 @@ async function myTurn(model) {
     try { process.kill(Number(fs.readFileSync(file, "utf8")), 0); await sleep(2); } catch { fs.rmSync(file, { force: true }); } // its owner is gone
   }
 }
-/** "gemma-4-26b-a4b-it" is one of Google's models; "ollama/qwen3-8b-16k:latest" runs on this computer. */
+/** "gemma-4-26b-a4b-it" is one of Google's models; "laptop/qwen3-8b-16k:latest" runs on this computer. */
 const providerOf = (model) => /^([a-z_]+)\//.exec(model)?.[1] ?? "google";
-/** Gemma refuses this setting. The model on this computer thinks only before it writes a whole file: an exact replacement takes it 25 seconds without, 110 with it. */
+const isLocal = (model) => providerOf(model) !== "google";
+/** Gemma refuses this setting. The model on this computer thinks only before it writes a whole file: an exact replacement takes it 12 seconds without, 60 with it. */
 function effortFor(state) {
-  if (providerOf(state.model) === "ollama") return state.tools?.length === 1 ? [] : ["--reasoning-effort", "off"];
+  if (isLocal(state.model)) return state.tools?.length === 1 ? [] : ["--reasoning-effort", "off"];
   return state.model.startsWith("gemma") ? [] : ["--reasoning-effort", EFFORT];
 }
 async function tirion(state, text) {
@@ -166,7 +167,7 @@ async function tirion(state, text) {
   const small = SMALL ? ["--instructions-file", path.join(INBOX, "instructions.md")] : [];
   const began = Date.now();
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", providerOf(state.model),
-    "--build-base-model", state.model.replace(/^[a-z_]+\//, ""), ...effortFor(state), ...(providerOf(state.model) === "ollama" ? ["--max-output-tokens", state.tools?.length === 1 ? "6000" : "2500"] : []), "--no-subagents", "--no-memory-auto-save", "--max-model-requests", String(state.requests ?? 16), ...small,
+    "--build-base-model", state.model.replace(/^[a-z_]+\//, ""), ...effortFor(state), ...(isLocal(state.model) ? ["--max-output-tokens", state.tools?.length === 1 ? "6000" : "2500"] : []), "--no-subagents", "--no-memory-auto-save", "--max-model-requests", String(state.requests ?? 16), ...small,
     ...tools.flatMap((t) => ["--allow-tool", t]), "-C", REPO], 2400,
     (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, state.patience ?? 200);
   const out = clean(r.out);
@@ -315,7 +316,7 @@ const title = (task) => `Tirion: ${task.what} (task ${task.id})`;
 const firstLine = (wrong) => wrong.split("\n").find((l) => /error TS|✖ (?!failing)|missing/.test(l))?.trim().slice(0, 170) ?? wrong.slice(0, 170);
 
 /** How many characters fit into a message: Gemma's free limit is 16,000 tokens a minute, for the message and what Tirion adds to it. */
-const room = (model) => ({ google: model.startsWith("gemma") ? 38_000 : 200_000, ollama: 12_000 })[providerOf(model)] ?? 200_000;
+const room = (model) => (isLocal(model) ? 14_000 : model.startsWith("gemma") ? 38_000 : 200_000);
 /** The files a step needs, the most important first. One that is too long for this model is shown by what it exports, or left out. */
 function filesFor(task, space) {
   const read = (f) => fs.readFileSync(whereIs(f), "utf8").trimEnd();
@@ -353,7 +354,7 @@ async function buildInSteps(state, hint, wrong, finish) {
   const step = async (models, textFor, tools, requests) => {
     order.splice(0, order.length, ...new Set(models.filter((m) => !gone.has(m))));
     if (order.length === 0) { say(`${task.id} no free model is left for today`); return false; }
-    const patience = tools.length === 1 || providerOf(order[0]) === "ollama" ? 330 : 75; // a whole file takes Gemma three minutes
+    const patience = tools.length === 1 || isLocal(order[0]) ? 330 : 75; // a whole file takes Gemma three minutes
     Object.assign(state, { session: null, model: order[0], textFor, tools, requests, patience });
     const head = git("rev-parse", "HEAD").out.trim(), text = textFor(order[0]);
     say(`${task.id} ${tools.length === 1 ? "one new file" : "a correction"}: ${text.length} characters for Tirion, ${order[0]}`);
@@ -371,7 +372,7 @@ async function buildInSteps(state, hint, wrong, finish) {
     } else if (hint) { // the reviewer's corrections, one session each
       for (const words of hint.split(/\n-{3,}\n/)) if (!(await step(MODELS, (m) => repairText(task, wrong, words.trim(), m), ["read_slice", "apply_patch"], 3))) return false;
       hint = undefined;
-    } else if (touched() && providerOf(MODELS[0]) === "ollama") { // it can make an exact correction, not find one
+    } else if (touched() && isLocal(MODELS[0])) { // it can make an exact correction, not find one
       say(`${task.id} is still red: the reviewer says what to change`);
       return false;
     } else if (wrong || !touched()) {
