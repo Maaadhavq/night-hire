@@ -18,7 +18,7 @@ const result = {
 
 test("a failure that already has an open PR is never fixed twice", async () => {
   fs.mkdirSync(path.join(process.env.NIGHT_HIRE_WORK_DIR!, "fixes"), { recursive: true });
-  fs.writeFileSync(path.join(process.env.NIGHT_HIRE_WORK_DIR!, "fixes", "abc123def456.json"), JSON.stringify({ pr: { number: 7, url: "u" }, check: 2 }));
+  fs.writeFileSync(path.join(process.env.NIGHT_HIRE_WORK_DIR!, "fixes", "abc123def456.json"), JSON.stringify({ fingerprint: "abc123def456", repo: "x", pr: { number: 7, url: "u" }, check: 2 }));
   const events: string[] = [];
   let shCalls = 0;
   await tryFix(result, { nightId: "n", owner: "o", event: (k, _r, _s, m) => events.push(`${k} ${m}`) }, {

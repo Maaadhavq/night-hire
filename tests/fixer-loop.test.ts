@@ -51,7 +51,7 @@ function world(name: string, requirements: string) {
       sh: (cmd: string, args: string[], cwd?: string) => {
         if (/gh$/.test(cmd)) {
           gh.push(args);
-          return { code: 0, out: args[1] === "list" ? w.openPrs : args[1] === "create" ? "https://github.com/o/x/pull/7\n" : "" };
+          return { code: 0, out: args[1] === "list" ? w.openPrs : args[1] === "create" ? `https://github.com/o/${name}/pull/7\n` : "" };
         }
         const r = spawnSync(cmd, args.map((a) => (a.startsWith("https://github.com/") ? remote : a)), { cwd, encoding: "utf8" });
         return { code: r.status ?? 1, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
