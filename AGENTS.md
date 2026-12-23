@@ -13,8 +13,8 @@ where it stopped.
   task disagree, follow the test.
 - Write the code yourself from the task. Do not look for an older version in the git history.
 - Dependencies are installed. Never run npm install and never use the network.
-- Check your work with `npx tsc -p . --noEmit` and the test command in the task. Fix what fails, then run
-  `node --import tsx --test tests/*.test.ts` once. Stop when everything passes. Do not commit: the build script does.
+- Check your work with `npx tsc -p . --noEmit` and the test command in the task. Fix what fails, and stop when both pass.
+  The build script then runs all tests and tells you if another one fails. Do not commit: the build script does.
 
 ## Code
 
