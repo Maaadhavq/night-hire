@@ -1,0 +1,130 @@
+===== 2026-12-23T08:44:01.095Z gemini-3.5-flash-lite
+----- to Tirion
+Build `src/fix/tirion.ts`: the Fixer's step. One headless Tirion session (another one than you) edits the fix's branch, and the crew commits what it left.
+Read `src/fix/types.ts`, `src/fix/job.ts`, `src/fix/records.ts`, `src/fix/models.ts`, `src/fix/task.ts`, `src/fix/change.ts`, `src/facts.ts` (only `factsFor`) and the test.
+
+Exports:
+
+## `lookUp(job, plan: Plan, cause: string, output: string): Promise<string[]>`
+
+Facts for Tirion, which works without a network. Call `factsFor` with `cause`, `output`, `py` (`pythonOf` the failure's image), `files` (the text at HEAD of every top-level
+`requirements*.txt`), `requirements` (the text of `requirements.txt`, or ""), `installed` (every file a step of the plan installs with `-r <file>` or `--requirement <file>`, without a leading
+`./`) and `job.ops` as its second argument. When there are facts, log `FIX`, `looked up for Tirion: a; b`. Return them.
+
+## `tirionTurn(job): Promise<Answer>`
+
+1. Throw away what a killed run left half done: `git reset -q --hard`, then `git clean -fdq`.
+2. Is it Tirion's turn? The last commit is Tirion's own (`lastTurn(job) > 0`) and nobody sent it back (no entry in `state.redos` with its sha): the turn was already taken, answer `go`.
+3. All models in `fixModels()` are resting: the fix waits (see below).
+4. `takeSession(nightId)` says no: log `FIX`, `Tirion's budget for tonight (<n> sessions) is used up; <fp> goes to the morning report`, save the record with status `needs-you` and the
+   reason `Tirion budget for the night used up`, answer `stop`.
+5. Log `FIX`. A first turn: `Tirion is fixing <fp>: <summary, else cause>` (for a ticket: `Tirion is fixing <fp> (a first ticket): …`). A later turn:
+   `Tirion gets another try at <fp>, with what the last new hire hit`, or `… what the guard refused`, or `… what SonarQube found`, by who sent it back.
+6. The task. A ticket: `ticketTask`, with the feedback on later turns. A failed setup, first turn: `fixTask` with the end of the error output and the facts. The output is in the check's
+   checkpoint: `loadJson(checkpointPath(failure.runId), null)?.state?.nodes?.attempt?.content` has `errors`, `stdoutTail`, `stderrTail` (all may be missing). The end of the error output is
+   `errors` (when not empty) under the words "The errors, most frequent first:" and then "The last lines:", then the last 1000 characters of stdout and the last 1200 of stderr.
+   The facts come from `lookUp` with the plan at HEAD, the failure's cause and all three texts together. A failed setup, later turns: `fixTask` with an empty output and the feedback.
+7. Ask Tirion. Try the models in order, skipping those that rest. One session is `job.ops.tirion({ worktreeDir: job.dir, task, timeoutSec: 1200, model })`. While it did not succeed and its
+   `sessionId` starts with `sess_`, continue that same session (the same call with `resume: <sessionId>` and a short new `task`):
+   - `perMinuteWait(stdoutTail)` gives seconds, at most 8 times: log `<model>'s per-minute limit: wait
+[… 22062 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_a11c31d40db56eb5
+tool: glob · src/fix/*.ts
+tool: read_slice · src/fix/change.ts
+tool: read_slice · src/fix/models.ts
+tool: read_slice · src/fix/job.ts
+tool: read_slice · src/fix/records.ts
+tool: read_slice · src/facts.ts
+tool: grep · factsFor
+tool: grep · lookUp
+tool: grep · tirion
+tool: grep · tirionTurn
+tirion: provider retry 1 · rate limited · retrying in 14s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: grep · requirements.*txt
+tool: read_slice · src/fixer.ts
+tool: grep · gets another try
+tool: read_slice · src/fixer.ts
+tool: grep · first ticket
+tool: read_slice · src/fix/task.ts
+tool: grep · a first ticket
+tirion: provider retry 1 · server error · retrying in 0s · This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tirion: failed after 2m 47s · 17 tool calls · 7 files · gemini-3.5-flash-lite · 507,987 input and 8,449 output tokens · $0.07 · session sess_a11c31d40db56eb5
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.5-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 59.412117838s.; the exhausted quota counts input tokens, with a stated limit of 250000. Every request carries tool schemas, instructions, and any AGENTS.md ahead of your prompt — Tirion budgets 12000 tokens for that framing alone — so if one request exceeds the limit, waiting cannot clear it and a model with a larger token quota is the fix
+  next: wait 1m 00s, then retry it in the session with `tirion --resume sess_a11c31d40db56eb5`
+
+===== 2026-12-23T08:49:00.631Z gemini-3.5-flash-lite
+----- to Tirion
+The limit has passed. Go on where you stopped.
+----- from Tirion
+tirion: session sess_a11c31d40db56eb5
+tool: grep · per-minute limit
+tool: read_slice · src/fixer.ts
+tool: write_file · src/fix/tirion.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/fix-tirion.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/fix-tirion.test.ts · failed: exit 2
+tool: apply_patch · src/fix/tirion.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/fix-tirion.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/fix-tirion.test.ts · failed: exit 1
+tool: grep · plan\.steps
+tool: read_slice · src/fixer.ts
+tool: write_file · src/fix/tirion.ts
+tirion: provider retry 1 · rate limited · retrying in 28s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tirion: failed after 1m 17s · 9 tool calls · 2 failed · 2 files · gemini-3.5-flash-lite · 385,416 input and 13,204 output tokens · $0.07 · session sess_a11c31d40db56eb5
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.5-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 59.637718758s.; the exhausted quota counts input tokens, with a stated limit of 250000. Every request carries tool schemas, instructions, and any AGENTS.md ahead of your prompt — Tirion budgets 12000 tokens for that framing alone — so if one request exceeds the limit, waiting cannot clear it and a model with a larger token quota is the fix
+  next: wait 1m 00s, then retry it in the session with `tirion --resume sess_a11c31d40db56eb5`
+
+===== 2026-12-23T08:59:01.549Z gemini-3.1-flash-lite
+----- to Tirion
+Build `src/fix/tirion.ts`: the Fixer's step. One headless Tirion session (another one than you) edits the fix's branch, and the crew commits what it left.
+Read `src/fix/types.ts`, `src/fix/job.ts`, `src/fix/records.ts`, `src/fix/models.ts`, `src/fix/task.ts`, `src/fix/change.ts`, `src/facts.ts` (only `factsFor`) and the test.
+
+Exports:
+
+## `lookUp(job, plan: Plan, cause: string, output: string): Promise<string[]>`
+
+Facts for Tirion, which works without a network. Call `factsFor` with `cause`, `output`, `py` (`pythonOf` the failure's image), `files` (the text at HEAD of every top-level
+`requirements*.txt`), `requirements` (the text of `requirements.txt`, or ""), `installed` (every file a step of the plan installs with `-r <file>` or `--requirement <file>`, without a leading
+`./`) and `job.ops` as its second argument. When there are facts, log `FIX`, `looked up for Tirion: a; b`. Return them.
+
+## `tirionTurn(job): Promise<Answer>`
+
+1. Throw away what a killed run left half done: `git reset -q --hard`, then `git clean -fdq`.
+2. Is it Tirion's turn? The last commit is Tirion's own (`lastTurn(job) > 0`) and nobody sent it back (no entry in `state.redos` with its sha): the turn was already taken, answer `go`.
+3. All models in `fixModels()` are resting: the fix waits (see below).
+4. `takeSession(nightId)` says no: log `FIX`, `Tirion's budget for tonight (<n> sessions) is used up; <fp> goes to the morning report`, save the record with status `needs-you` and the
+   reason `Tirion budget for the night used up`, answer `stop`.
+5. Log `FIX`. A first turn: `Tirion is fixing <fp>: <summary, else cause>` (for a ticket: `Tirion is fixing <fp> (a first ticket): …`). A later turn:
+   `Tirion gets another try at <fp>, with what the last new hire hit`, or `… with what the guard refused`, or `… with what SonarQube found`, by who sent it back.
+6. The task. A ticket: `ticketTask`, with the feedback on later turns. A failed setup, first turn: `fixTask` with the end of the error output and the facts. The output is in the check's
+   checkpoint: `loadJson(checkpointPath(failure.runId), null)?.state?.nodes?.attempt?.content` has `errors`, `stdoutTail`, `stderrTail` (all may be missing). The end of the error output is
+   `errors` (when not empty) under the words "The errors, most frequent first:" and then "The last lines:", then the last 1000 characters of stdout and the last 1200 of stderr.
+   The facts come from `lookUp` with the plan at HEAD, the failure's cause and all three texts together. A failed setup, later turns: `fixTask` with an empty output and the feedback.
+7. Ask Tirion. Try the models in order, skipping those that rest. One session is `job.ops.tirion({ worktreeDir: job.dir, task, timeoutSec: 1200, model })`. While it did not succeed and its
+   `sessionId` starts with `sess_`, continue that same session (the same call with `resume: <sessionId>` and a short new `task`):
+   - `perMinuteWait(stdoutTail)` gives seconds, at most 8 times: log `<model>'s per-minute l
+[… 30384 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_4c6f4092c307480e
+tool: read_slice · src/fix/tirion.ts
+tool: apply_patch · src/fix/tirion.ts
+tool: shell · node --import tsx --test tests/fix-tirion.test.ts
+tool: shell · node --import tsx --test tests/fix-tirion.test.ts · failed: exit 1
+tool: read_slice · tests/fix-tirion.test.ts
+tool: apply_patch · src/fix/tirion.ts
+tool: shell · node --import tsx --test tests/fix-tirion.test.ts
+tool: shell · node --import tsx --test tests/fix-tirion.test.ts · failed: exit 1
+tool: read_slice · src/fix/tirion.ts
+tool: apply_patch · src/fix/tirion.ts
+tool: shell · node --import tsx --test tests/fix-tirion.test.ts
+tirion: provider retry 1 · rate limited · retrying in 30s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+The `src/fix/tirion.ts` module has been updated to meet all requirements:
+
+1.  **Commit description**: `commitChange` now uses `git(job, "diff", "--cached").out` to describe the staged changes.
+2.  **LookUp facts**: `lookUp` now receives the full checkpoint content (`errors`, `stdoutTail`, `stderrTail`) instead of the shortened version.
+3.  **Log messages**: `logStart` now correctly logs "with what the guard refused" and "with what SonarQube found".
+4.  **Record sanitization**: `saveTirionRecord` now uses the sanitized output (with keys replaced) for logging, ensuring keys are never leaked.
+5.  **No-change detection**: `tirionTurn` now correctly identifies "no change" by checking both `git status --porcelain` and whether the `HEAD` SHA has changed since the start of the turn.
+
+All tests in `tests/fix-tirion.test.ts` pass.
+tirion: completed in 1m 29s · 9 tool calls · 2 files · gemini-3.1-flash-lite · 289,807 input and 3,314 output tokens · $0.00 · session sess_4c6f4092c307480e
