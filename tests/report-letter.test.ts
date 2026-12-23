@@ -49,7 +49,7 @@ Nothing for you to do.
 
 ### What went wrong
 - The crew was killed on purpose 2 times (\`kill -9\` at 03:22 and 04:50). It came back 2 times and went on with 1 unfinished piece of work at the step that was cut off.
-- Tirion was not right the first time: 1 change went back with what the next new hire hit.
+- Tirion was not right the first time: 1 change went back to it with what was still wrong.
 - Tirion's free models ran out of quota from 02:20 on, so some fixes are still waiting.
 - 05:20 chat: I could not reach GitHub. That is my side, not yours.
 
@@ -90,7 +90,7 @@ test("another night: other numbers and other times in the same sentences", () =>
     "### Needs you (2)\n1. **app**: SonarQube found a password or key in the code (a.py line 1).",
     "\n2. **app**: The test of the password rules fails (Python 3.14). None of Tirion's 3 tries got a new hire through, so this one is yours.",
     "- The crew was killed on purpose 3 times (`kill -9` at 02:40, 03:05 and 05:59). It came back 3 times and went on with 2 unfinished pieces of work at the step that was cut off.",
-    "- Tirion was not right the first time: 3 changes went back with what the next new hire hit.",
+    "- Tirion was not right the first time: 3 changes went back to it with what was still wrong.",
     "- The guard refused 2 changes from Tirion.",
     "- SonarQube found problems in 2 versions of the pull requests.",
     "- Tirion's free models ran out of quota from 04:11 on.\n",
@@ -103,6 +103,21 @@ test("another night: other numbers and other times in the same sentences", () =>
   const night = readNight(again.input);
   assert.match(letter(night), /- The crew stopped and came back 2 times\./);
   assert.equal(ready(night.projects[0])[0].proof, "new hires got through on Python 3.12, 3.13; SonarQube passed");
+});
+
+test("it only says it came back when it did, and only as often", () => {
+  const night = (kills: number[], restarts: number[], resumed: number[]) => {
+    const n = nightOnDisk();
+    n.check("app", "3.14");
+    n.event(0, "START", null, "started");
+    for (const min of kills) n.event(min, "CHAOS", null, "planned kill -9");
+    for (const min of restarts) n.event(min, "RESTART", null, `picked up ${NIGHT}: 1 repos`);
+    for (const min of resumed) n.event(min, "RESUME", "app", 'continued x after "clone"; skipped 1 finished step(s): clone');
+    return letter(readNight(n.input));
+  };
+  assert.match(night([40], [41], []), /- The crew was killed on purpose 1 time \(`kill -9` at 02:40\)\. It came back 1 time\.\n/);
+  assert.match(night([40, 90], [41], [41]), /killed on purpose 2 times \(`kill -9` at 02:40 and 03:30\)\. It came back 1 time and went on with 1 unfinished piece of work at the step that was cut off\.\n/);
+  assert.match(night([40], [], []), /killed on purpose 1 time \(`kill -9` at 02:40\)\. It did not come back\.\n/);
 });
 
 test("a quiet night is a short letter", () => {
