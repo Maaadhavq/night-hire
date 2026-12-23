@@ -1,175 +1,426 @@
-// The Mentor's rule table: what stopped the new hire, read from the error output only. What the README looked like (its
-// "findings") never decides: a README with Windows commands can still fail for a completely different reason.
-import crypto from 'crypto';
-import { failingPackage } from './pypi.js';
+// The Mentor's rule table: diagnoses why a setup failed from output text.
+import { createHash } from "node:crypto";
+import { failingPackage } from "./pypi.js";
 
 export interface Diagnosis {
   cause: string;
-  /** Who can fix it: Tirion (doc, code), a person (needs-you), or nobody because it isn't the repo's fault (infra). */
   fixKind: string;
   fingerprint: string;
   confident: boolean;
   summary: string;
 }
 
-interface Rule {
-  match: RegExp;
-  cause: string;
-  fixKind: string;
-  summary: string | ((m: RegExpExecArray, text: string) => string);
-}
-
-const NETWORK = /Temporary failure in name resolution|NameResolutionError|NewConnectionError|ReadTimeoutError|ConnectTimeoutError|IncompleteRead|Connection reset|Connection timed out|Network is unreachable|ETIMEDOUT|ECONNRESET|EAI_AGAIN|Could not resolve host|error sending request for url/i;
-
-const firstGroup = (m: RegExpExecArray) => m.slice(1).find((g) => g !== undefined) ?? '';
-
-function missingCommand(name: string): string {
-  return name.includes('/')
-    ? `The README runs \`${name}\`, but no earlier step creates it on a clean machine.`
-    : `The README uses \`${name}\`, which a clean machine doesn't have, and never says to install it.`;
-}
-
-/** First match wins, so the specific causes come before the general ones. */
-const RULES: Rule[] = [
-  {
-    match: /syntax error near unexpected token|syntax error: unexpected|unexpected EOF while looking for/,
-    cause: 'unreadable-command',
-    fixKind: 'infra',
-    summary: "The crew misread one of the README's commands: our reader's mistake, not the repo's.",
-  },
-  {
-    match: /Failed to build|requires a different Python|No matching distribution found|maturin|pg_config executable not found|metadata-generation-failed/i,
-    cause: 'no-wheel-for-python',
-    fixKind: 'code',
-    summary: (_m, text) => {
-      const pkg = failingPackage(text);
-      return pkg ? `A pinned version of ${pkg} has no ready-made build for this Python.` : 'A pinned package has no ready-made build for this Python.';
-    },
-  },
-  {
-    match: /([\w.+-]+\.so(?:\.\d+)*): cannot open shared object file|fatal error: (\S+?\.h): No such file|(command '\S*gcc') failed/i,
-    cause: 'missing-system-library',
-    fixKind: 'doc',
-    summary: (m) => (m[3] ? 'Setup compiles code, and a clean machine has no compiler.' : `Setup needs the system library \`${firstGroup(m)}\`, which a clean machine doesn't have.`),
-  },
-  {
-    match: /failed to run command ['‘]([^'’]+)['’]|(?:^|[\s:])([\w./+-]+): command not found|\bsh: \d+: ([\w./-]+): not found/m,
-    cause: 'command-not-found',
-    fixKind: 'doc',
-    summary: (m) => missingCommand(firstGroup(m)),
-  },
-  {
-    match: /No module named '?([\w.]+)'?|Cannot find module '([^']+)'/,
-    cause: 'module-not-found',
-    fixKind: 'code',
-    summary: (m) => `The code imports \`${firstGroup(m)}\`, which the project's requirements don't install.`,
-  },
-  {
-    match: /connection to server at .* failed|could not connect to server|Can't connect to MySQL|ECONNREFUSED\S*:(?:5432|3306|6379|27017)|psycopg2?\.OperationalError|redis\.exceptions\.ConnectionError|ServerSelectionTimeoutError/,
-    cause: 'needs-database',
-    fixKind: 'needs-you',
-    summary: "The app needs a database the README doesn't say how to set up.",
-  },
-  {
-    match: /KeyError: ['"][A-Z][A-Z0-9_]+['"]|\b[A-Z][A-Z0-9_]*(?:_KEY|_TOKEN|_SECRET|PASSWORD)\b[^\n]{0,80}(?:not set|missing|required|is empty|must be)|[Aa][Pp][Ii][_ ]?[Kk][Ee][Yy][^\n]{0,60}(?:not set|missing|required|must be|not found|invalid)|(?:[Mm]issing|[Nn]o|[Ss]et|[Pp]rovide)\b[^\n]{0,30}\bAPI[_ ]?[Kk]ey|[Ee]nvironment variable[^\n]{0,60}(?:not set|missing|required)|validation errors? for \w*Settings/,
-    cause: 'needs-secret',
-    fixKind: 'needs-you',
-    summary: "The app needs a key or a setting the README doesn't explain.",
-  },
-  {
-    match: /^(?:=+ )?(\d+ (?:failed|errors?)\b[^=\n]*?) in [\d.]+s|^Tests:\s+(\d+ failed[^\n]*)|npm (?:ERR!|error) (Test failed)/m,
-    cause: 'tests-fail',
-    fixKind: 'code',
-    summary: (m) => `Setup works, but the README's own test command fails on a clean machine (${firstGroup(m).trim()}).`,
-  },
-  {
-    match: /never started listening|port never opened/i,
-    cause: 'port-never-opened',
-    fixKind: 'needs-you',
-    summary: 'The run command starts, but the app never opens a port.',
-  },
-];
-
-/** The words the first version of this table looked for. Fingerprints are built on them, so a known failure keeps its id. */
-const FIRST_RULES = [
-  /Failed to build|requires a different Python|No matching distribution found|maturin|pg_config executable not found|metadata-generation-failed/i,
-  /fatal error: .*?\.h: No such file|command 'gcc' failed|error: command 'x86_64-linux-gnu-gcc'/i,
-  /KeyError|API key|api_key|not set|needs-secret/i,
-  /command not found|: not found/i,
-  /ModuleNotFoundError: No module named|Cannot find module/i,
-  /port never opened/i,
-  /Temporary failure in name resolution|ReadTimeoutError|Connection reset|ETIMEDOUT|ECONNRESET|Could not resolve host/i,
-];
-
-const network = (summary: string) => ({ cause: 'network', fixKind: 'infra', confident: true, summary });
-
-function explain(stdoutTail: string, text: string, timedOut: boolean): Omit<Diagnosis, 'fingerprint'> {
-  // When the connection drops, pip ends with "No matching distribution found ... (from versions: none)": the package
-  // is fine, the network isn't.
-  if (NETWORK.test(text) && /from versions: none/.test(text)) return network('The connection dropped during the installs.');
-  for (const rule of RULES) {
-    const m = rule.match.exec(text);
-    if (m) {
-      return { cause: rule.cause, fixKind: rule.fixKind, confident: true, summary: typeof rule.summary === 'string' ? rule.summary : rule.summary(m, text) };
-    }
-  }
-  if (NETWORK.test(text)) return network('The connection dropped or timed out.');
-
-  const lastLine = stdoutTail.trimEnd().split('\n').pop() ?? '';
-  // A source build still running when the step's time ran out (the last line pip printed): there was no ready-made
-  // build for this Python, so pip tried to compile one (recent build tools even download a Rust toolchain for it).
-  if (/(Preparing metadata|Building wheel for)\b.*still running\.\.\.$/.test(lastLine)) {
-    return { cause: 'no-wheel-for-python', fixKind: 'code', confident: true, summary: 'No ready-made build for this Python: pip tried to compile one and ran out of time.' };
-  }
-  // Cut off mid-download (the last thing pip printed is a download or its progress bar): the connection was too slow,
-  // not the repo's fault. The night tries it again soon, and the download cache keeps what already arrived.
-  if (/(^\s*Downloading \S+|━+.*\b(kB|MB)\/s)/.test(lastLine)) return network('Downloads were too slow: the step ran out of time mid-download.');
-  if (timedOut) return { cause: 'too-slow', fixKind: 'needs-you', confident: true, summary: 'A setup step did not finish in its time limit.' };
-  return { cause: 'unknown', fixKind: 'needs-you', confident: false, summary: 'Setup failed for a reason the rules don\'t know.' };
-}
-
-const TIMES = / \(\d+ times\)$/;
-/** Causes that only say where it stopped. The errors from earlier in the output may say why. */
-const VAGUE = new Set(['tests-fail', 'port-never-opened', 'unknown']);
-
-export function diagnose({ repo, step, stdoutTail, stderrTail, errors = '', timedOut = false }: {
+export interface DiagnoseParams {
   repo: string;
   step: string;
   stdoutTail: string;
   stderrTail: string;
-  /** Error lines from the whole output, most frequent first. */
   errors?: string;
   timedOut?: boolean;
-  /** Kept for callers that still pass them; findings never decide the cause. */
   findings?: string[];
-}): Diagnosis {
-  const text = `${stdoutTail}\n${stderrTail}`;
-  const d = explain(stdoutTail, text, timedOut);
-  if (VAGUE.has(d.cause) && errors) {
-    // One error at a time, most frequent first: 45 tests that miss one library outweigh one odd message.
-    for (const line of errors.split('\n')) {
-      const why = explain('', line, false);
-      if (!VAGUE.has(why.cause)) return { ...why, fingerprint: fingerprintOf(repo, step, why.cause, line.replace(TIMES, '')) };
+}
+
+const NETWORK_WORDS = [
+  "temporary failure in name resolution",
+  "nameresolutionerror",
+  "newconnectionerror",
+  "readtimeouterror",
+  "connecttimeouterror",
+  "incompleteread",
+  "connection reset",
+  "connection timed out",
+  "network is unreachable",
+  "etimedout",
+  "econnreset",
+  "eai_again",
+  "could not resolve host",
+  "error sending request for url"
+];
+
+function hasNetworkWords(text: string): boolean {
+  const lower = text.toLowerCase();
+  return NETWORK_WORDS.some((w) => lower.includes(w));
+}
+
+function getLastStdoutLine(stdoutTail: string): string {
+  const lines = stdoutTail.split("\n").map((l) => l.trimEnd()).filter((l) => l.length > 0);
+  return lines.length > 0 ? lines[lines.length - 1] : "";
+}
+
+interface Rule {
+  cause: string;
+  fixKind: string;
+  match(line: string, fullText: string): { summary: string } | null;
+}
+
+const rules: Rule[] = [
+  {
+    cause: "unreadable-command",
+    fixKind: "infra",
+    match(line) {
+      const lower = line.toLowerCase();
+      if (
+        lower.includes("syntax error near unexpected token") ||
+        lower.includes("syntax error: unexpected") ||
+        lower.includes("unexpected eof while looking for")
+      ) {
+        return { summary: "The crew misread one of the README's commands: our reader's mistake, not the repo's." };
+      }
+      return null;
     }
-    d.summary = `${d.summary.replace(/\.$/, '')}. The most frequent error: ${errors.split('\n')[0].slice(0, 180)}`;
+  },
+  {
+    cause: "no-wheel-for-python",
+    fixKind: "code",
+    match(line, fullText) {
+      const lower = line.toLowerCase();
+      if (
+        lower.includes("failed to build") ||
+        lower.includes("requires a different python") ||
+        lower.includes("no matching distribution found") ||
+        lower.includes("maturin") ||
+        lower.includes("pg_config executable not found") ||
+        lower.includes("metadata-generation-failed")
+      ) {
+        const pkg = failingPackage(fullText);
+        const summary = pkg
+          ? `A pinned version of ${pkg} has no ready-made build for this Python.`
+          : "A pinned package has no ready-made build for this Python.";
+        return { summary };
+      }
+      return null;
+    }
+  },
+  {
+    cause: "missing-system-library",
+    fixKind: "doc",
+    match(line) {
+      const lower = line.toLowerCase();
+      if (lower.includes("cannot open shared object file")) {
+        const idx = lower.indexOf("cannot open shared object file");
+        const prefix = line.slice(0, idx);
+        const m = /([A-Za-z0-9_.-]+\.so(?:\.\d+)*)/.exec(prefix) || /([A-Za-z0-9_.-]+):/.exec(prefix);
+        if (!m) return null;
+        const x = m[1];
+        return { summary: `Setup needs the system library \`${x}\`, which a clean machine doesn't have.` };
+      }
+      if (lower.includes("no such file") && lower.includes("fatal error:")) {
+        const m = /fatal error:\s*([A-Za-z0-9_.-]+\.h)/i.exec(line);
+        if (!m) return null;
+        const x = m[1];
+        return { summary: `Setup needs the system library \`${x}\`, which a clean machine doesn't have.` };
+      }
+      if (lower.includes("command 'gcc' failed") || lower.includes("error: command 'x86_64-linux-gnu-gcc'")) {
+        return { summary: "Setup compiles code, and a clean machine has no compiler." };
+      }
+      return null;
+    }
+  },
+  {
+    cause: "command-not-found",
+    fixKind: "doc",
+    match(line) {
+      const lower = line.toLowerCase();
+      if (lower.includes("404 page: not found")) return null;
+
+      let x: string | null = null;
+      if (lower.includes("failed to run command")) {
+        const m = /failed to run command ['‘’]([^'‘’]+)['‘’]/i.exec(line);
+        if (m) x = m[1];
+      } else if (lower.includes("command not found")) {
+        const idx = lower.indexOf("command not found");
+        const prefix = line.slice(0, idx).trim();
+        const m = /([^\s:]+)$/.exec(prefix);
+        if (m) x = m[1];
+      } else if (lower.includes(": not found")) {
+        const idx = lower.indexOf(": not found");
+        const prefix = line.slice(0, idx);
+        const parts = prefix.split(":");
+        x = parts[parts.length - 1].trim();
+      }
+
+      if (x) {
+        if (x.includes("/")) {
+          return { summary: `The README runs \`${x}\`, but no earlier step creates it on a clean machine.` };
+        } else {
+          return { summary: `The README uses \`${x}\`, which a clean machine doesn't have, and never says to install it.` };
+        }
+      }
+      return null;
+    }
+  },
+  {
+    cause: "module-not-found",
+    fixKind: "code",
+    match(line) {
+      const lower = line.toLowerCase();
+      let x: string | null = null;
+      if (lower.includes("no module named")) {
+        const m = /no module named\s+['"]?([A-Za-z0-9_.-]+)['"]?/i.exec(line);
+        if (m) x = m[1];
+      } else if (lower.includes("cannot find module")) {
+        const m = /cannot find module\s+['"]?([A-Za-z0-9_.-]+)['"]?/i.exec(line);
+        if (m) x = m[1];
+      }
+      if (x) {
+        return { summary: `The code imports \`${x}\`, which the project's requirements don't install.` };
+      }
+      return null;
+    }
+  },
+  {
+    cause: "needs-database",
+    fixKind: "needs-you",
+    match(line) {
+      const lower = line.toLowerCase();
+      if (
+        (lower.includes("connection to server at") && lower.includes("failed")) ||
+        lower.includes("could not connect to server") ||
+        lower.includes("can't connect to mysql") ||
+        ((lower.includes("econnrefused") || lower.includes("connection refused")) && (lower.includes("5432") || lower.includes("3306") || lower.includes("6379") || lower.includes("27017"))) ||
+        lower.includes("psycopg.operationalerror") ||
+        lower.includes("psycopg2.") ||
+        lower.includes("redis.exceptions.connectionerror") ||
+        lower.includes("serverselectiontimeouterror")
+      ) {
+        return { summary: "The app needs a database the README doesn't say how to set up." };
+      }
+      return null;
+    }
+  },
+  {
+    cause: "needs-secret",
+    fixKind: "needs-you",
+    match(line) {
+      const trimmed = line.trim();
+      const keyErrorM = /^KeyError:\s*['"]([A-Z0-9_]+)['"]$/.exec(trimmed);
+      if (keyErrorM && keyErrorM[1] === keyErrorM[1].toUpperCase() && keyErrorM[1].length > 1) {
+        return { summary: "The app needs a key or a setting the README doesn't explain." };
+      }
+      const lower = trimmed.toLowerCase();
+      const capMatch = /\b([A-Z][A-Z0-9_]*(?:_KEY|_TOKEN|_SECRET|PASSWORD))\b/.exec(trimmed);
+      if (capMatch) {
+        const after = trimmed.slice(trimmed.indexOf(capMatch[1]) + capMatch[1].length).toLowerCase();
+        if (/^\s*(?:is\s+)?(?:not\s+set|missing|required|is\s+empty|must\s+be)/.test(after)) {
+          return { summary: "The app needs a key or a setting the README doesn't explain." };
+        }
+      }
+      if (lower.includes("api key") || lower.includes("api_key")) {
+        const idx = lower.indexOf("api key") !== -1 ? lower.indexOf("api key") : lower.indexOf("api_key");
+        const before = lower.slice(0, idx);
+        const after = lower.slice(idx);
+        const hasBefore = /\b(?:missing|no|set|provide)\b/.test(before);
+        const hasAfter = /(?:not\s+set|missing|required|must\s+be|not\s+found|invalid)/i.test(after);
+        if (hasBefore || hasAfter) {
+          return { summary: "The app needs a key or a setting the README doesn't explain." };
+        }
+      }
+      if (lower.includes("environment variable")) {
+        if (/(?:not\s+set|missing|required)/i.test(lower)) {
+          return { summary: "The app needs a key or a setting the README doesn't explain." };
+        }
+      }
+      if (lower.includes("validation errors for") && lower.includes("settings")) {
+        return { summary: "The app needs a key or a setting the README doesn't explain." };
+      }
+      return null;
+    }
+  },
+  {
+    cause: "tests-fail",
+    fixKind: "code",
+    match(rawLine) {
+      const cleaned = rawLine.replace(/^[=\s]+|[=\s]+$/g, "").trim();
+      const lower = cleaned.toLowerCase();
+      if (
+        (/failed/.test(lower) || /errors/.test(lower)) &&
+        /\d+\s+(?:failed|errors)/.test(lower)
+      ) {
+        const summaryClean = cleaned.replace(/\s+in\s+\d+(?:\.\d+)?s(?:\s*\(.*?\))?$/, "");
+        return { summary: `Setup works, but the README's own test command fails on a clean machine (${summaryClean}).` };
+      }
+      if (cleaned.startsWith("Tests:") && cleaned.includes("failed")) {
+        const summaryClean = cleaned.replace(/\s+in\s+\d+(?:\.\d+)?s(?:\s*\(.*?\))?$/, "");
+        return { summary: `Setup works, but the README's own test command fails on a clean machine (${summaryClean}).` };
+      }
+      if (cleaned.includes("npm ERR! Test failed") || cleaned.includes("npm error Test failed")) {
+        return { summary: `Setup works, but the README's own test command fails on a clean machine (${cleaned}).` };
+      }
+      return null;
+    }
+  },
+  {
+    cause: "port-never-opened",
+    fixKind: "needs-you",
+    match(line) {
+      const lower = line.toLowerCase();
+      if (lower.includes("never started listening") || lower.includes("port never opened")) {
+        return { summary: "The run command starts, but the app never opens a port." };
+      }
+      return null;
+    }
   }
-  return { ...d, fingerprint: fingerprintOf(repo, step, d.cause, text) };
-}
+];
 
-/** The id of a failure: repo, step, cause and the first line that names the error, without its numbers. */
-function fingerprintOf(repo: string, step: string, cause: string, text: string): string {
-  const lines = text.split('\n');
-  const line = lines.find((l) => FIRST_RULES.some((r) => r.test(l))) ?? lines.find((l) => RULES.some((r) => r.match.test(l))) ?? '';
-  return crypto.createHash('sha256').update(`${repo}|${step}|${cause}|${line.replace(/\d+/g, '')}`).digest('hex').slice(0, 12);
-}
+function diagnoseText(text: string, stdoutTail: string, timedOut: boolean): { cause: string; fixKind: string; summary: string; confident: boolean } {
+  const lowerText = text.toLowerCase();
+  if (hasNetworkWords(text) && lowerText.includes("from versions: none")) {
+    return {
+      cause: "network",
+      fixKind: "infra",
+      summary: "The connection dropped during the installs.",
+      confident: true
+    };
+  }
 
-/** The verdict when every command worked but the README gave none: a stranger is left guessing. */
-export function noInstructions(repo: string, hasReadme: boolean): Diagnosis {
+  const lines = text.split("\n");
+  for (const rule of rules) {
+    for (const line of lines) {
+      const res = rule.match(line, text);
+      if (res) {
+        return {
+          cause: rule.cause,
+          fixKind: rule.fixKind,
+          summary: res.summary,
+          confident: true
+        };
+      }
+    }
+  }
+
+  if (hasNetworkWords(text)) {
+    return {
+      cause: "network",
+      fixKind: "infra",
+      summary: "The connection dropped or timed out.",
+      confident: true
+    };
+  }
+
+  const lastStdout = getLastStdoutLine(stdoutTail).toLowerCase();
+  if (
+    (lastStdout.includes("preparing metadata") || lastStdout.includes("building wheel for")) &&
+    lastStdout.includes("still running...")
+  ) {
+    return {
+      cause: "no-wheel-for-python",
+      fixKind: "code",
+      summary: "No ready-made build for this Python: pip tried to compile one and ran out of time.",
+      confident: true
+    };
+  }
+
+  if (
+    lastStdout.includes("downloading ") ||
+    (lastStdout.includes("━") && (lastStdout.includes("kb/s") || lastStdout.includes("mb/s")))
+  ) {
+    return {
+      cause: "network",
+      fixKind: "infra",
+      summary: "Downloads were too slow: the step ran out of time mid-download.",
+      confident: true
+    };
+  }
+
+  if (timedOut) {
+    return {
+      cause: "too-slow",
+      fixKind: "needs-you",
+      summary: "A setup step did not finish in its time limit.",
+      confident: true
+    };
+  }
+
   return {
-    cause: 'no-setup-steps',
-    fixKind: 'doc',
-    confident: true,
-    summary: hasReadme ? 'The README never says how to install or run the project.' : 'The project has no README, so a newcomer has to guess how to run it.',
-    fingerprint: fingerprintOf(repo, '0', 'no-setup-steps', ''),
+    cause: "unknown",
+    fixKind: "needs-you",
+    summary: "Setup failed for a reason the rules don't know.",
+    confident: false
+  };
+}
+
+function findFingerprintLine(text: string, resolvedErrorLine: string | null): string {
+  if (resolvedErrorLine) {
+    return resolvedErrorLine.replace(/\s*\(\d+\s+times\)\s*$/, "").replace(/\d/g, "");
+  }
+  const oldWords = [
+    "failed to build", "requires a different python", "no matching distribution found", "maturin", "pg_config executable not found", "metadata-generation-failed",
+    "fatal error:", "command 'gcc' failed", "error: command 'x86_64-linux-gnu-gcc'",
+    "keyerror", "api key", "api_key", "not set", "needs-secret", "command not found", ": not found", "modulenotfounderror: no module named", "cannot find module", "port never opened",
+    "temporary failure in name resolution", "readtimeouterror", "connection reset", "etimedout", "econnreset", "could not resolve host"
+  ];
+  const lines = text.split("\n");
+  const oldLine = lines.find((l) => {
+    const ll = l.toLowerCase();
+    return oldWords.some((w) => ll.includes(w));
+  });
+  if (oldLine) {
+    return oldLine.replace(/\s*\(\d+\s+times\)\s*$/, "").replace(/\d/g, "");
+  }
+  const ruleLine = lines.find((l) => rules.some((rule) => rule.match(l, text)));
+  if (ruleLine) {
+    return ruleLine.replace(/\s*\(\d+\s+times\)\s*$/, "").replace(/\d/g, "");
+  }
+  return "";
+}
+
+export function diagnose({ repo, step, stdoutTail, stderrTail, errors = "", timedOut = false }: DiagnoseParams): Diagnosis {
+  const combined = `${stdoutTail}\n${stderrTail}`;
+  let result = diagnoseText(combined, stdoutTail, timedOut);
+
+  let errorLines: string[] = [];
+  if (errors) {
+    errorLines = errors.split("\n").map((l) => l.trim()).filter(Boolean);
+  }
+
+  let resolvedErrorLine: string | null = null;
+  if (["tests-fail", "port-never-opened", "unknown"].includes(result.cause) && errorLines.length > 0) {
+    let resolved = false;
+    for (const errLine of errorLines) {
+      const cleanErr = errLine.replace(/\s*\(\d+\s+times\)\s*$/, "");
+      const dErr = diagnoseText(cleanErr, "", false);
+      if (!["tests-fail", "port-never-opened", "unknown"].includes(dErr.cause)) {
+        result = dErr;
+        resolvedErrorLine = errLine;
+        resolved = true;
+        break;
+      }
+    }
+
+    if (!resolved) {
+      const firstErr = errorLines[0];
+      const truncatedErr = firstErr.slice(0, 180);
+      result.summary = `${result.summary} The most frequent error: ${truncatedErr}`;
+    }
+  }
+
+  const fpLine = findFingerprintLine(combined, resolvedErrorLine);
+  const rawFp = `${repo}|${step}|${result.cause}|${fpLine}`;
+  const fingerprint = createHash("sha256").update(rawFp).digest("hex").slice(0, 12);
+
+  return {
+    cause: result.cause,
+    fixKind: result.fixKind,
+    fingerprint,
+    confident: result.confident,
+    summary: result.summary
+  };
+}
+
+export function noInstructions(repo: string, hasReadme: boolean): Diagnosis {
+  const cause = "no-setup-steps";
+  const fixKind = "doc";
+  const confident = true;
+  const summary = hasReadme
+    ? "The README never says how to install or run the project."
+    : "The project has no README, so a newcomer has to guess how to run it.";
+  const rawFp = `${repo}|0|${cause}|`;
+  const fingerprint = createHash("sha256").update(rawFp).digest("hex").slice(0, 12);
+  return {
+    cause,
+    fixKind,
+    fingerprint,
+    confident,
+    summary
   };
 }
