@@ -58,6 +58,9 @@ is already set up. The first to find out is the new colleague, on day one.
 Of the 15 repositories the crew looks after, **8 did not start for a stranger** on the newest Python when it first
 came by. Their tests did not say so, and neither did SonarQube: it reads the code, not the first ten minutes.
 
+This page was no better. When the New Hire tried Night Hire itself, `npm test` failed on the empty machine: it needs Git and Python, and
+nobody had written that down. Now it gets through, in two minutes: [all three tries](runs/own-readme).
+
 ## The crew
 
 Each role is an Omega step or agent that hands its result to the next.
@@ -117,15 +120,25 @@ at the step that was cut off (from the night's log, shortened):
 
 ## Run it on your projects
 
-Linux or WSL 2, Node 22.18 or newer, rootless podman, bubblewrap and the Tirion CLI.
+Linux or WSL 2 with Node 22.18 or newer, [Tirion](https://github.com/tirioncode/tirion), and four packages (here for Debian and Ubuntu):
 
 ```bash
+sudo apt-get install -y git python3 podman bubblewrap
 npm ci
-npm test                             # 332 tests, no keys and no internet needed
-$EDITOR config/targets.json          # your projects
+npm test                             # 333 tests, no keys needed
+```
+
+Write your projects into `config/targets.json`. Then:
+
+```bash
 bin/night-run.sh 6.5 --chaos 3       # a whole night, with three planned kills; it goes on when the terminal closes
-npx tsx src/cli.ts report            # the letter so far
-npx tsx src/cli.ts proof             # did anything run twice?
+```
+
+In the morning `npx tsx src/cli.ts report` writes the letter, and `npx tsx src/cli.ts proof` counts whether anything ran twice.
+The log of our own night is in this repository, so you can count that one right now:
+
+```bash
+npx tsx src/cli.ts proof --night night-20261223-0204
 ```
 
 Keys live in `~/.config/night-hire/secrets.env`, never in the repository or the log: `GEMINI_API_KEY`, and a fine-grained
