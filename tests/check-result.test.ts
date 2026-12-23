@@ -12,6 +12,7 @@ process.env.NIGHT_HIRE_RUNS_DIR = path.join(tmp, "runs");
 process.env.NIGHT_HIRE_MODEL = "echo";
 process.env.OMEGA_TOOL_JOURNAL_DIR = path.join(tmp, "journal");
 const { runRepoCheck, resultPath, checkpointPath } = await import("../src/runner.js");
+const { checkWorkflow } = await import("../src/workflow.js");
 
 const git = (cwd: string, ...args: string[]) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd, encoding: "utf8" }).stdout.trim();
 function project(name: string, files: Record<string, string>): string {
@@ -62,4 +63,10 @@ test("when the check itself breaks, nothing is saved, and the next try goes on w
   assert.deepEqual([second.status, second.resumed], ["pass", true]);
   assert.ok(lines.includes('RESUME continued n-notes-3.14 after "plan"; skipped 3 finished step(s): clone, read, plan'), lines.join("\n"));
   assert.equal(lines.filter((l) => l.startsWith("STEP 1/5")).length, 3, "each project was cloned once");
+});
+
+test("a clone that fails is tried again: the retry belongs to the step, the tool gets only what it asks for", () => {
+  const clone = (checkWorkflow() as any).nodes.find((n: any) => n.id === "clone");
+  assert.deepEqual(Object.keys(clone.config.arguments).sort(), ["owner", "repo", "runId"]);
+  assert.deepEqual(clone.config.retry, { maxAttempts: 3, backoffMs: 5000 });
 });
