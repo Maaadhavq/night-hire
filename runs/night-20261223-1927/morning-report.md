@@ -1,8 +1,8 @@
-*Night Hire · Wed 23 Dec · worked 19:27 to 20:19 IST (51 min), still running*
+*Night Hire · Wed 23 Dec · worked 19:27 to 22:01 IST (2 h 33 min)*
 
 Good morning,
 
-last night I had 39 first days at work, in 15 projects of yours. Each one on an empty machine, with nothing but the README.
+last night I had 64 first days at work, in 15 projects of yours. Each one on an empty machine, with nothing but the README.
 
 **Can a stranger run it today? 7 yes · 4 fixed tonight · 4 need you**
 
@@ -33,14 +33,18 @@ I got stuck here. Tirion changed the project on a branch, and brand-new new hire
 - 19:27 First day. Nobody is here to ask, so I read the README.
 - 19:28 employee-management-api does not start, and I did exactly what the README says.
 - 20:05 job-finder works, so I ask for something to do: one small problem from SonarQube's list.
+- 21:18 Somebody pulls my plug (`kill -9`). I come back, and nothing is lost.
+- 21:28 And again. I come back and go on with employee-management-api in the middle: 3 steps are done, and stay done.
+- 22:01 End of my shift. Tomorrow is my first day again.
 
 ### What went wrong
+- The crew was killed on purpose 2 times (`kill -9` at 21:18 and 21:28). It came back 2 times and went on with 3 unfinished pieces of work at the step that was cut off.
 - Tirion was not right the first time: 1 change went back to it with what was still wrong.
 - The guard refused 1 change from Tirion.
 - Tirion's free models ran out of quota from 19:29 on.
 
 ### The night in numbers
-39 first days · slowest: employee-management-api, 2 min · Tirion sessions: 6 · Mentor model answers: 0 · model bill: $0 (free tiers)
+64 first days · slowest: linguistic-alpha, 4 min · Tirion sessions: 8 · Mentor model answers: 0 · model bill: $0 (free tiers)
 
 See you tonight,
 your new hire
