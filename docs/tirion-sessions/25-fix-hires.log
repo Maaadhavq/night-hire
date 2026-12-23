@@ -1,0 +1,92 @@
+===== 2026-12-23T09:14:00.447Z gemini-3.5-flash-lite
+----- to Tirion
+Build `src/fix/hires.ts`: the proof. Brand-new new hires follow the README on the fixed branch, first on the version that failed, then on the others.
+Read `src/fix/types.ts`, `src/fix/job.ts`, `src/fix/handover.ts`, `src/fix/task.ts`, `lookUp` in `src/fix/tirion.ts`, `src/podman.ts` (`outcome`, `pickImages`, `RunResult`), `src/tools.ts` (`ATTEMPT_SEC`,
+`attemptWords`, `langOf`, `planScript`), `src/diagnose.ts` (`diagnose`, `Diagnosis`), `lastResult` in `src/shift.ts`, and the test.
+
+Exports:
+
+- `networkHiccup(repo: string, run: RunResult): boolean`: the Mentor's rules call this output a network problem: `diagnose({ repo, step: String(run.lastStep), stdoutTail, stderrTail, errors, timedOut })`
+  has the cause `network`. `timedOut` is true for `run.timedOut` or exit code 124.
+- `newHires(job): Promise<Answer>`.
+
+**One new hire** on a commit and an image: clone the job's clone into `<job.base>/verify` (delete an old one first; `git clone -q <job.dir> <copy>`, then `git -C <copy> checkout -q --detach <sha>`), and call
+`job.ops.run({ image, runId, repoDir: copy, script: planScript(plan), timeoutSec: ATTEMPT_SEC, database })` with the plan and the database at that commit. The run id holds `verify`, the fp, the short sha and the
+image's tag (`3.14`), and is different for a second try. A run that fails with a network hiccup is tried once more after a minute (`job.ops.sleep(60_000)`; log `VERIFY`,
+`the new hire on python:3.14-slim hit a network hiccup; trying once more in a minute`). If that is a hiccup again: log `VERIFY`, `the network is too slow to check fix <fp> now; it is tried again with this repo's
+next check` and throw a `Pause`.
+
+**`newHires`**, at HEAD, for the failure's image and then every other image of `pickImages(langOf(image))`:
+
+1. Run a new hire inside `once(job, "new hire on <tag> at <short sha>", …)`, so a version that is already proven is never run again after a restart. Inside it log `VERIFY`,
+   `second new hire on python:3.14-slim: <attemptWords(run)> in <seconds> s`.
+2. It got through (`outcome(run).ok`): remember the image, and the proof line `` - `python:3.14-slim`: <attemptWords(run)>, in <seconds> s ``. Remember the duration of the first success.
+3. It failed on the failure's own image: see "still stuck". Return that answer.
+4. It failed on another image: would it have failed without the fix too? Look at tonight's own check (`lastResult(nightId, repo, tag)`): it counts when it has a `commit` that `baseSha` starts with, is not an
+   `error` and its cause is not `network`; it passed, or it stopped at `failedStep`. Otherwise run a new hire at `baseSha`, inside `once` as `<tag> without the fix`, and log `VERIFY`,
+   `without the fix, a new hire on python:3.12-slim: <attemptWords>`.
+   - It passed without the fix, or it got further (fewer steps left; steps left = steps in the plan at that commit minus the step it stopped at): the fix broke it. `tryAgain` without progress, with feedback that
+     starts "Your change fixed python:3.1
+[… 29874 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_d60087c32efe5ded
+tool: definition_search · once
+tool: shell · npx tsc -p . --noEmit
+tool: shell · npx tsc -p . --noEmit · failed: exit 2
+tool: shell · grep -rn "left" src/
+tool: read_slice · src/fixer.ts
+tool: read_slice · src/fixer.ts
+tirion: provider retry 1 · rate limited · retrying in 12s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: read_slice · src/fixer.ts
+tirion: provider retry 1 · provider at capacity · retrying in 2s · UNAVAILABLE: [503] This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: read_slice · src/fixer.ts
+tool: definition_search · shortName
+tool: definition_search · tagOf
+tool: definition_search · seconds
+tirion: provider retry 1 · provider at capacity · retrying in 3s · UNAVAILABLE: [503] This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: definition_search · tryAgain
+tool: shell · grep -rn "redos" src/
+tool: read_slice · src/fix/job.ts
+tirion: provider retry 1 · rate limited · retrying in 29s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tirion: failed after 2m 42s · 13 tool calls · 1 failed · 2 files · gemini-3.5-flash-lite · 483,297 input and 11,544 output tokens · $0.08 · session sess_d60087c32efe5ded
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.5-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 59.811337613s.; the exhausted quota counts input tokens, with a stated limit of 250000. Every request carries tool schemas, instructions, and any AGENTS.md ahead of your prompt — Tirion budgets 12000 tokens for that framing alone — so if one request exceeds the limit, waiting cannot clear it and a model with a larger token quota is the fix
+  next: wait 1m 00s, then retry it in the session with `tirion --resume sess_d60087c32efe5ded`
+
+===== 2026-12-23T09:17:00.776Z gemini-3.5-flash-lite
+----- to Tirion
+The limit has passed. Go on where you stopped.
+----- from Tirion
+tirion: session sess_d60087c32efe5ded
+tirion: provider retry 1 · provider at capacity · retrying in 2s · UNAVAILABLE: [503] This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: shell · grep -rn "left" src/fix/
+tool: read_slice · src/fix/job.ts
+tirion: provider retry 1 · provider at capacity · retrying in 2s · UNAVAILABLE: [503] This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: write_file · src/fix/hires.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/fix-hires.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/fix-hires.test.ts · failed: exit 2
+tool: definition_search · planAt
+tool: write_file · src/fix/hires.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/fix-hires.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/fix-hires.test.ts · failed: exit 1
+context: compacted from 25,882 to 11,421 tokens (−55%) · 23 items dropped · compaction 1
+tool: read_slice · tests/fix-hires.test.ts
+tirion: provider retry 1 · server error · retrying in 0s · This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tirion: failed after 1m 55s · 8 tool calls · 2 failed · 3 files · gemini-3.5-flash-lite · 512,561 input and 22,665 output tokens · $0.12 · session sess_d60087c32efe5ded
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.5-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 59.540902456s.; the exhausted quota counts input tokens, with a stated limit of 250000. Every request carries tool schemas, instructions, and any AGENTS.md ahead of your prompt — Tirion budgets 12000 tokens for that framing alone — so if one request exceeds the limit, waiting cannot clear it and a model with a larger token quota is the fix
+  next: wait 1m 00s, then retry it in the session with `tirion --resume sess_d60087c32efe5ded`
+
+===== 2026-12-23T09:18:55.624Z gemini-3.5-flash-lite
+----- to Tirion
+The limit has passed. Go on where you stopped.
+----- from Tirion
+tirion: session sess_d60087c32efe5ded
+tool: write_file · src/fix/hires.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/fix-hires.test.ts
+tool: shell · npm test
+tool: shell · git status --short
+I have successfully built and verified `src/fix/hires.ts` according to all specified rules and requirements:
+
+- Implemented `networkHiccup(repo, run)` utilizing `diagnose` and timeout/exit-code detection.
+- Implemented `newHires(job)` handling brand-new new hires across images, network hiccups, retries/pauses, version comparisons with base commits (`withoutFix`), failure progression tracking, ticket handling, and proof generation.
+- Verified all tests (including `tests/fix-hires.test.ts`) and typechecking successfully pass.
+tirion: completed in 49s · 4 tool calls · 1 file · gemini-3.5-flash-lite · 180,885 input and 4,178 output tokens · $0.03 · session sess_d60087c32efe5ded
