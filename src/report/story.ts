@@ -1,5 +1,5 @@
 // Produces story items, metrics, and summaries of the night for the morning letter.
-import { versionName, versionList, sentence, listed, plural } from "./words.js";
+import { versionName, versionList, sentence, listed, plural, clock } from "./words.js";
 import type { Night, Project, Check, FixRecord } from "./night.js";
 import { unreachable } from "./diary.js";
 
@@ -189,21 +189,20 @@ export function wentWrong(night: Night): string[] {
   // 1. kills
   const killsCount = (night.kills ?? []).length;
   if (killsCount > 0) {
-    const times = (night.kills ?? []).map((ms) => {
-      const d = new Date(ms + 5.5 * 3600_000);
-      const hh = String(d.getUTCHours()).padStart(2, "0");
-      const mm = String(d.getUTCMinutes()).padStart(2, "0");
-      return `${hh}:${mm}`;
-    });
+    const times = (night.kills ?? []).map((ms) => clock(ms));
     const timesStr = listed(times);
-    const resumedSteps = night.resumed ?? [];
-    const unfinishedCount = resumedSteps.filter((e) => {
-      const m = /skipped\s+(\d+)\s+finished\s+step\(s\)/i.exec(e.msg);
-      return m && Number.parseInt(m[1], 10) > 0;
-    }).length;
-    const pieces = unfinishedCount > 0 ? unfinishedCount : (resumedSteps.length > 0 ? resumedSteps.length : 1);
-    const pieceWord = pieces === 1 ? "1 unfinished piece of work" : `${pieces} unfinished pieces of work`;
-    lines.push(`The crew was killed on purpose ${killsCount} times (\`kill -9\` at ${timesStr}). It came back ${killsCount} times and went on with ${pieceWord} at the step that was cut off.`);
+    const restartsCount = night.restarts ?? 0;
+    const resumedCount = (night.resumed ?? []).length;
+    let base = `The crew was killed on purpose ${plural(killsCount, "time")} (\`kill -9\` at ${timesStr}).`;
+    if (restartsCount === 0) {
+      base += ` It did not come back.`;
+    } else if (resumedCount === 0) {
+      base += ` It came back ${plural(restartsCount, "time")}.`;
+    } else {
+      const pieceWord = resumedCount === 1 ? "1 unfinished piece of work" : `${resumedCount} unfinished pieces of work`;
+      base += ` It came back ${plural(restartsCount, "time")} and went on with ${pieceWord} at the step that was cut off.`;
+    }
+    lines.push(base);
   } else if ((night.restarts ?? 0) > 0) {
     const rCount = night.restarts;
     lines.push(`The crew stopped and came back ${plural(rCount, "time")}.`);
@@ -212,7 +211,7 @@ export function wentWrong(night: Night): string[] {
   // 2. FIX events beginning "Tirion gets another try"
   const anotherTryCount = events.filter((e) => e.kind === "FIX" && e.msg.startsWith("Tirion gets another try")).length;
   if (anotherTryCount > 0) {
-    lines.push(`Tirion was not right the first time: ${plural(anotherTryCount, "change")} went back with what the next new hire hit.`);
+    lines.push(`Tirion was not right the first time: ${plural(anotherTryCount, "change")} went back to it with what was still wrong.`);
   }
 
   // 3. GUARD events beginning "rejected"
@@ -230,8 +229,7 @@ export function wentWrong(night: Night): string[] {
   // 5. first FIX event with "free quota for today is used up"
   const quotaEvent = events.find((e) => e.kind === "FIX" && e.msg.includes("free quota for today is used up"));
   if (quotaEvent) {
-    const d = new Date(Date.parse(quotaEvent.ts) + 5.5 * 3600_000);
-    const timeStr = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+    const timeStr = clock(Date.parse(quotaEvent.ts));
     const hasWaiting = (night.projects ?? []).some((p) => p.checks.some((c) => c.fix?.status === "waiting"));
     if (hasWaiting) {
       lines.push(`Tirion's free models ran out of quota from ${timeStr} on, so some fixes are still waiting.`);
@@ -248,12 +246,10 @@ export function wentWrong(night: Night): string[] {
   for (const ev of waitEvents) {
     const lower = ev.msg.toLowerCase();
     if (lower.includes("no internet")) {
-      const d = new Date(Date.parse(ev.ts) + 5.5 * 3600_000);
-      const timeStr = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+      const timeStr = clock(Date.parse(ev.ts));
       activeStart = { ts: ev.ts, timeStr };
     } else if (lower.includes("the internet is back") && activeStart) {
-      const d = new Date(Date.parse(ev.ts) + 5.5 * 3600_000);
-      const endStr = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+      const endStr = clock(Date.parse(ev.ts));
       outages.push({ start: activeStart.timeStr, end: endStr, untilEnd: false });
       activeStart = null;
     }
@@ -308,10 +304,8 @@ export function wentWrong(night: Night): string[] {
         extraErrorsCount += g.count;
         continue;
       }
-      const dStart = new Date(Date.parse(g.startTs) + 5.5 * 3600_000);
-      const startHhMm = `${String(dStart.getUTCHours()).padStart(2, "0")}:${String(dStart.getUTCMinutes()).padStart(2, "0")}`;
-      const dEnd = new Date(Date.parse(g.endTs) + 5.5 * 3600_000);
-      const endHhMm = `${String(dEnd.getUTCHours()).padStart(2, "0")}:${String(dEnd.getUTCMinutes()).padStart(2, "0")}`;
+      const startHhMm = clock(Date.parse(g.startTs));
+      const endHhMm = clock(Date.parse(g.endTs));
 
       let timePart = startHhMm;
       if (g.count > 1 && startHhMm !== endHhMm) {
