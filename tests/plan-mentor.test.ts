@@ -16,7 +16,8 @@ test("the README's own commands come first; the obvious install only when it giv
 
 test("a guessed install is still a README that says nothing", () => {
   const p = planSteps("# App\n\nAn app.\n", ["requirements.txt"], "python");
-  assert.ok(p.findings.some((f) => f.kind === "no-setup-steps"));
+  assert.deepEqual(p.findings.map((f) => f.kind), ["no-setup-steps"], "said once, by the reader");
+  assert.deepEqual(planSteps("# App\n\n```bash\nnpm install\nnpm start\n```\n", ["package.json"], "node").findings, []);
   assert.match(planScript(p), /pip install -r requirements\.txt/);
 });
 
@@ -37,6 +38,7 @@ test("the Mentor's answer line, without its thinking out loud", () => {
   const line = "cause: the lock file is old; fix: code";
   for (const raw of [line, `<thought>* hm\ncause: x; fix: doc</thought>\n**${line}**\n`, `Let me see.\n\`${line}\``, `  * ${line}`.replace("  * ", "**")]) assert.equal(mentorAnswer(raw), line, raw);
   assert.equal(mentorAnswer("CAUSE: no disk; FIX: infra"), "CAUSE: no disk; FIX: infra");
+  assert.equal(mentorAnswer("**cause: `uv` is missing; fix: doc**"), "cause: `uv` is missing; fix: doc", "only the ends are cleaned");
   for (const raw of ["", "I think it is the network.", "cause: x; fix: maybe", "<thought>cause: x; fix: doc"]) assert.equal(mentorAnswer(raw), null, raw);
   assert.equal(mentorAnswer(`cause: ${"x".repeat(300)}; fix: doc`)?.length, 200);
 });

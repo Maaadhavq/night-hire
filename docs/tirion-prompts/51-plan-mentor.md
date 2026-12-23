@@ -6,7 +6,7 @@ Build `src/plan.ts` (what a new hire does with a README) and `src/mentor.ts` (th
 - `type Lang = "python" | "node"`; `langOf(image)`: "node" for `docker.io/library/node:22-slim`, else "python".
 - `interface Plan { steps: Step[]; findings: Finding[]; prereqs: string[] }` (`Step` and `Finding` from `src/readme.ts`). `prereqs` are installs of tools the README tells the reader to have, run before its first step.
 - `planSteps(readme, files, lang?): Plan`: `extractSetupScript(readme, lang)`. When that gives no steps, the one obvious install, as step 1 with `source: "inferred"`, `kind: "setup"`: `pip install -r requirements.txt` when `files` has requirements.txt and `lang` is not "node";
-  else `npm install` when it has package.json and `lang` is not "python". The findings stay as they are. `prereqs` come from `prerequisites(readme, steps, lang)`.
+  else `npm install` when it has package.json and `lang` is not "python". The findings stay as they are: the reader itself says when a README has no steps. `prereqs` come from `prerequisites(readme, steps, lang)`.
 - `planScript(plan)`: `toShellScript(plan.steps, plan.prereqs)`.
 
 The check and the new hires that prove a fix both use this, so they follow the same steps.
