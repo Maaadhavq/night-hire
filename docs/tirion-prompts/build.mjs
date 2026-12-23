@@ -140,13 +140,11 @@ async function myTurn(model) {
 }
 async function tirion(state, text) {
   const how = state.session ? ["--resume", state.session] : ["--mode", "build"];
-  const free = await myTurn(state.model);
   const began = Date.now();
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", "google",
     "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "60",
     ...["grep", "glob", "list_dir"].flatMap((t) => ["--deny-tool", t]), "-C", REPO], 2400, // the message holds all the files it needs
     (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, 200);
-  free();
   const out = clean(r.out);
   state.session = /sess_[a-z0-9]+/.exec(out)?.[0] ?? state.session;
   state.said += `\n===== ${new Date().toISOString()} ${state.model}\n----- to Tirion\n${text.length > 3000 ? `${text.slice(0, 3000)}\n[… ${text.length - 3000} more characters: the files named in the task]` : text}\n----- from Tirion\n${out.trim()}\n`;
@@ -162,38 +160,49 @@ const gone = new Set(); // used up for today
 const helpers = () => STRONG.filter((m) => !order.includes(m) && !gone.has(m));
 /** Keeps one Tirion session going over limits and permission questions. False: no free model is left. */
 async function work_on(state, text) {
-  let said = text, waits = 0, nudges = 0, retries = 0;
+  let said = text, waits = 0, nudges = 0, retries = 0, held = null, free = () => {};
+  const mine = async () => { // kept while it waits for a limit: another session would only use up the next minute
+    if (held === state.model) return;
+    free();
+    free = await myTurn(state.model);
+    held = state.model;
+  };
   const goOnWithNext = (why) => {
     say(`${state.task.id} ${state.model} ${why}; a new session goes on with ${order[0]}`);
     Object.assign(state, { model: order[0], session: null });
     said = `${state.prompt}\n\nAn earlier session was cut off. Files of this task that are already there are its work: read them first and go on from there.`;
   };
-  for (;;) {
-    const t = await tirion(state, said);
-    if (t.ok) return true;
-    const wait = minuteLimit(t.tail);
-    if (usedUp(t.tail)) {
-      gone.add(order.shift());
-      if (order.length === 0) { say(`${state.task.id} no free model is left for today`); return false; }
-      goOnWithNext("has used up its free quota for today");
-    } else if (wait !== null && waits++ < 25) {
-      say(`${state.task.id} per-minute limit: waiting ${wait} s`);
-      await sleep(wait);
-      said = state.session ? "The limit has passed. Go on where you stopped." : said;
-    } else if (/requested permission|denied under fail-on-ask/i.test(t.tail) && nudges++ < 5) {
-      const what = /permission: ([^\n]+)/.exec(t.tail)?.[1] ?? "that";
-      say(`${state.task.id} permission refused: ${what.slice(0, 140)}`);
-      said = `Not allowed: ${what}. Stay inside this folder, without the network and without installing anything. Everything you need is in the task. Go on where you stopped.`;
-    } else if (busy(t.tail) && ++retries < 16) {
-      if ((retries % 3 === 0 || t.tail.includes("stopped: no answer")) && order.length > 1) {
-        order.push(order.shift());
-        goOnWithNext("stays overloaded");
-        continue;
-      }
-      say(`${state.task.id} the model is overloaded: trying again in a minute`);
-      await sleep(60);
-      said = state.session ? "The model was overloaded. Go on where you stopped." : said;
-    } else return true; // whatever it was, the checks below decide
+  try {
+    for (;;) {
+      await mine();
+      const t = await tirion(state, said);
+      if (t.ok) return true;
+      const wait = minuteLimit(t.tail);
+      if (usedUp(t.tail)) {
+        gone.add(order.shift());
+        if (order.length === 0) { say(`${state.task.id} no free model is left for today`); return false; }
+        goOnWithNext("has used up its free quota for today");
+      } else if (wait !== null && waits++ < 25) {
+        say(`${state.task.id} per-minute limit: waiting ${wait} s`);
+        await sleep(wait);
+        said = state.session ? "The limit has passed. Go on where you stopped." : said;
+      } else if (/requested permission|denied under fail-on-ask/i.test(t.tail) && nudges++ < 5) {
+        const what = /permission: ([^\n]+)/.exec(t.tail)?.[1] ?? "that";
+        say(`${state.task.id} permission refused: ${what.slice(0, 140)}`);
+        said = `Not allowed: ${what}. Stay inside this folder, without the network and without installing anything. Everything you need is in the task. Go on where you stopped.`;
+      } else if (busy(t.tail) && ++retries < 16) {
+        if ((retries % 3 === 0 || t.tail.includes("stopped: no answer")) && order.length > 1) {
+          order.push(order.shift());
+          goOnWithNext("stays overloaded");
+          continue;
+        }
+        say(`${state.task.id} the model is overloaded: trying again in a minute`);
+        await sleep(60);
+        said = state.session ? "The model was overloaded. Go on where you stopped." : said;
+      } else return true; // whatever it was, the checks below decide
+    }
+  } finally {
+    free();
   }
 }
 
