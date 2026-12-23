@@ -116,8 +116,8 @@ function promptFor(task, hint) {
     ...shown,
     // A small model follows the end of a long message best. Every answer of the model is one of its free requests of the day, and sends all of this again.
     `## Begin\n\nEvery answer of yours is one request, and the free requests of the day are nearly used up: plan for about six. ${task.edits
-      ? "1: the first edits; put edits that don't depend on each other into one answer."
-      : `1: write ${task.writes.join(" and ")}, complete, in one answer.`} 2: \`${oneCheck(task)}\`, as one command. 3 to 6: correct what fails, and the same command again. `
+      ? `1: read_slice of ${task.writes.join(" and ")}, because apply_patch asks for it. 2: all edits, in one answer. 3`
+      : `1: write ${task.writes.join(" and ")}, complete, in one answer. 2`}: \`${oneCheck(task)}\`, as one command. Then correct what fails, and the same command again. `
       + "No answer goes into reading or searching: everything above is current and complete, and older versions in this repository differ from the task on purpose. No `git status`, no diff, no summary: stop when the command passes.",
   ].join("\n\n");
 }
