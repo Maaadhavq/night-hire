@@ -45,10 +45,10 @@ const run = (cmd, args, seconds, live, idle = seconds) => new Promise((done) => 
   const child = spawn(cmd, args, { cwd: REPO, stdio: ["ignore", "pipe", "pipe"], detached: true });
   let out = "", rest = "", quiet;
   const stop = (why) => { out += `\n(stopped: ${why})`; try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ } };
-  const listen = () => { clearTimeout(quiet); quiet = setTimeout(stop, idle * 1000, "no answer"); };
-  listen();
+  const listen = (d) => { clearTimeout(quiet); quiet = setTimeout(stop, (/at capacity/.test(d) ? Math.min(idle, 80) : idle) * 1000, "no answer"); }; // Tirion may hang after a busy model's answer
+  listen("");
   const keep = (d) => {
-    listen();
+    listen(String(d));
     out = (out + d).slice(-400_000);
     if (!live) return;
     const lines = (rest + d).split("\n");
@@ -108,12 +108,14 @@ function promptFor(task, hint) {
   return [
     fs.readFileSync(path.join(REPO, "docs", "tirion-prompts", task.spec), "utf8").trim(),
     `Files you write: ${task.writes.join(", ")}`,
-    "How to work: write each file whole, in one go. Then run the types and the tests of this task, and correct what fails. Don't run the other tests: the build script does that after you. The rules for this repository are in AGENTS.md. The files you need are below, so don't search for them; read others only when something is missing.",
+    `How to work: ${task.edits ? "change only what the task names, with small edits (apply_patch)" : "write each file whole, in one go"}. Then run the types and the tests of this task, and correct what fails. Don't run the other tests: the build script does that after you. The rules for this repository are in AGENTS.md. The files you need are below, so don't search for them; read others only when something is missing.`,
     ...(hint ? [`A hint from the reviewer: ${hint}`] : []),
     "## Files you need",
     ...shown,
     // A small model follows the end of a long message best, and every look around sends all of it again: that eats the free tokens per minute.
-    `## Begin\n\nYou have about 12 tool calls for all of this: one to write each file, the others to run the tests and to correct. Spend none on reading or searching: everything above is current and complete, and older versions in this repository differ from the task on purpose. Your first tool call writes ${task.writes.find((f) => !fs.existsSync(path.join(REPO, f))) ?? task.writes[0]}, complete.`,
+    task.edits
+      ? "## Begin\n\nYou have about 12 tool calls for all of this. Spend none on reading or searching: everything above is current and complete. Your first tool call makes the first edit."
+      : `## Begin\n\nYou have about 12 tool calls for all of this: one to write each file, the others to run the tests and to correct. Spend none on reading or searching: everything above is current and complete, and older versions in this repository differ from the task on purpose. Your first tool call writes ${task.writes.find((f) => !fs.existsSync(path.join(REPO, f))) ?? task.writes[0]}, complete.`,
   ].join("\n\n");
 }
 
@@ -138,13 +140,11 @@ async function myTurn(model) {
 }
 async function tirion(state, text) {
   const how = state.session ? ["--resume", state.session] : ["--mode", "build"];
-  const free = await myTurn(state.model);
   const began = Date.now();
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", "google",
     "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "60",
     ...["grep", "glob", "list_dir"].flatMap((t) => ["--deny-tool", t]), "-C", REPO], 2400, // the message holds all the files it needs
     (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, 200);
-  free();
   const out = clean(r.out);
   state.session = /sess_[a-z0-9]+/.exec(out)?.[0] ?? state.session;
   state.said += `\n===== ${new Date().toISOString()} ${state.model}\n----- to Tirion\n${text.length > 3000 ? `${text.slice(0, 3000)}\n[… ${text.length - 3000} more characters: the files named in the task]` : text}\n----- from Tirion\n${out.trim()}\n`;
@@ -160,38 +160,49 @@ const gone = new Set(); // used up for today
 const helpers = () => STRONG.filter((m) => !order.includes(m) && !gone.has(m));
 /** Keeps one Tirion session going over limits and permission questions. False: no free model is left. */
 async function work_on(state, text) {
-  let said = text, waits = 0, nudges = 0, retries = 0;
+  let said = text, waits = 0, nudges = 0, retries = 0, held = null, free = () => {};
+  const mine = async () => { // kept while it waits for a limit: another session would only use up the next minute
+    if (held === state.model) return;
+    free();
+    free = await myTurn(state.model);
+    held = state.model;
+  };
   const goOnWithNext = (why) => {
     say(`${state.task.id} ${state.model} ${why}; a new session goes on with ${order[0]}`);
     Object.assign(state, { model: order[0], session: null });
     said = `${state.prompt}\n\nAn earlier session was cut off. Files of this task that are already there are its work: read them first and go on from there.`;
   };
-  for (;;) {
-    const t = await tirion(state, said);
-    if (t.ok) return true;
-    const wait = minuteLimit(t.tail);
-    if (usedUp(t.tail)) {
-      gone.add(order.shift());
-      if (order.length === 0) { say(`${state.task.id} no free model is left for today`); return false; }
-      goOnWithNext("has used up its free quota for today");
-    } else if (wait !== null && waits++ < 25) {
-      say(`${state.task.id} per-minute limit: waiting ${wait} s`);
-      await sleep(wait);
-      said = state.session ? "The limit has passed. Go on where you stopped." : said;
-    } else if (/requested permission|denied under fail-on-ask/i.test(t.tail) && nudges++ < 5) {
-      const what = /permission: ([^\n]+)/.exec(t.tail)?.[1] ?? "that";
-      say(`${state.task.id} permission refused: ${what.slice(0, 140)}`);
-      said = `Not allowed: ${what}. Stay inside this folder, without the network and without installing anything. Everything you need is in the task. Go on where you stopped.`;
-    } else if (busy(t.tail) && ++retries < 16) {
-      if ((retries % 3 === 0 || t.tail.includes("stopped: no answer")) && order.length > 1) {
-        order.push(order.shift());
-        goOnWithNext("stays overloaded");
-        continue;
-      }
-      say(`${state.task.id} the model is overloaded: trying again in a minute`);
-      await sleep(60);
-      said = state.session ? "The model was overloaded. Go on where you stopped." : said;
-    } else return true; // whatever it was, the checks below decide
+  try {
+    for (;;) {
+      await mine();
+      const t = await tirion(state, said);
+      if (t.ok) return true;
+      const wait = minuteLimit(t.tail);
+      if (usedUp(t.tail)) {
+        gone.add(order.shift());
+        if (order.length === 0) { say(`${state.task.id} no free model is left for today`); return false; }
+        goOnWithNext("has used up its free quota for today");
+      } else if (wait !== null && waits++ < 25) {
+        say(`${state.task.id} per-minute limit: waiting ${wait} s`);
+        await sleep(wait);
+        said = state.session ? "The limit has passed. Go on where you stopped." : said;
+      } else if (/requested permission|denied under fail-on-ask/i.test(t.tail) && nudges++ < 5) {
+        const what = /permission: ([^\n]+)/.exec(t.tail)?.[1] ?? "that";
+        say(`${state.task.id} permission refused: ${what.slice(0, 140)}`);
+        said = `Not allowed: ${what}. Stay inside this folder, without the network and without installing anything. Everything you need is in the task. Go on where you stopped.`;
+      } else if (busy(t.tail) && ++retries < 16) {
+        if ((retries % 3 === 0 || t.tail.includes("stopped: no answer")) && order.length > 1) {
+          order.push(order.shift());
+          goOnWithNext("stays overloaded");
+          continue;
+        }
+        say(`${state.task.id} the model is overloaded: trying again in a minute`);
+        await sleep(60);
+        said = state.session ? "The model was overloaded. Go on where you stopped." : said;
+      } else return true; // whatever it was, the checks below decide
+    }
+  } finally {
+    free();
   }
 }
 
@@ -248,8 +259,9 @@ async function check(task) {
 
 // ---------------------------------------------------------------- one task
 
+const title = (task) => `Tirion: ${task.what} (task ${task.id})`;
 async function build(task, hint) {
-  const subject = `Tirion: ${task.what} (task ${task.id})`;
+  const subject = title(task);
   if (done().includes(subject)) { say(`${task.id} is built already`); return true; }
   bring(task);
   for (const m of STRONG) if (!MODELS.includes(m) && order.includes(m)) order.splice(order.indexOf(m), 1); // they helped with the task before
@@ -342,7 +354,7 @@ function sonarTasks(pr, found) {
       ...(advice.length ? [advice.join("\n\n")] : []),
       "Tests: `node --import tsx --test tests/*.test.ts`"].join("\n\n");
     fs.writeFileSync(path.join(INBOX, spec), `${text}\n`);
-    return { id: `S${n}`, spec, what: `what SonarQube found on pull request #${pr} in ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`, writes: files, reads: files, tests: [] };
+    return { id: `S${n}`, spec, what: `what SonarQube found on pull request #${pr} in ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`, writes: files, reads: files, tests: [], edits: true };
   });
 }
 
@@ -352,5 +364,8 @@ const from = arg("only") ?? arg("from");
 const start = from ? tasks.findIndex((t) => t.id === from) : 0;
 if (start < 0) throw new Error(`no task ${from} in ${trackFile}`);
 const todo = arg("only") ? [tasks[start]] : tasks.slice(start);
-for (const [i, task] of todo.entries()) if (!(await build(task, i === 0 ? arg("hint") : undefined))) process.exit(3);
+const finished = done(), isBuilt = (task) => finished.includes(title(task));
+const next = todo.find((task) => !isBuilt(task)); // a hint is about the first part that isn't built yet
+if (next && process.argv.includes("--edit")) next.edits = true; // its draft is good: small corrections, not a new file
+for (const task of todo) if (!(await build(task, task === next ? arg("hint") : undefined))) process.exit(3);
 say(`all ${todo.length} task(s) of ${trackFile} are built`);
