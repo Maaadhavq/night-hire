@@ -4,7 +4,7 @@
 # On WSL something must stay attached all night, or WSL shuts down: keep this terminal open. A terminal inside an app
 # that updates itself overnight closes with it (that ended the night of 22 Dec after 2 h 26 min), so on Windows start
 # it as a process of its own, from PowerShell:
-#   Invoke-CimMethod Win32_Process Create @{CommandLine='wsl.exe -d Ubuntu --cd /home/<you>/night-hire -- bash bin/night-run.sh 6.5 --chaos 3'}
+#   Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine='wsl.exe -d Ubuntu --cd /home/<you>/night-hire -- bash bin/night-run.sh 6.5 --chaos 3'}
 #
 #   bin/night-run.sh <hours> [night-shift.sh options, e.g. --chaos 3 --mode check]
 set -u
