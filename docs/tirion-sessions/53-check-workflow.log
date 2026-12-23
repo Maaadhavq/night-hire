@@ -1,0 +1,220 @@
+===== 2026-12-23T10:23:33.958Z gemma-4-26b-a4b-it
+----- to Tirion
+Write `src/workflow.ts` and `src/runner.ts` again: one new hire's check as an Omega workflow that survives a `kill -9` at any moment. `tests/kill-resume.test.ts` really kills it. `src/fix/flow.ts`, shown below, uses Omega in the same way: tools, runner, checkpoints, resume.
+
+## `src/workflow.ts`: `checkWorkflow()`
+
+`defineWorkflow({ id: "night-hire-check", name, description, steps })` from `@future-agi/omega-core` returns `{ workflow }`; return the workflow. Steps run one after the other: `inputStep()`, five `toolStep(id, toolName, { arguments })`, and `outputStep("out", { inputFrom: "nodes.diagnose" })`.
+
+| Step | Tool | Arguments: from the input `{{input.x}}`, from an earlier step `{{nodes.<step>.content.x}}` |
+| --- | --- | --- |
+| `clone` | `clone_repo` | input: owner, repo, runId. Also `retry: { maxAttempts: 3, backoffMs: 5000 }` |
+| `read` | `read_readme` | clone: dir; input: repo |
+| `plan` | `plan_script` | read: readme, files; input: image, repo |
+| `attempt` | `attempt_setup` | clone: dir; plan: script, stepCount; read: database; input: image, runId, repo |
+| `diagnose` | `diagnose_failure` | attempt: exitCode, timedOut, failedStep, stdoutTail, stderrTail, errors; plan: findings; read: hasReadme; input: repo |
+
+## `src/runner.ts`
+
+- `interface RepoCheck { nightId: string; owner: string; repo: string; image: string; runId: string }`
+- `interface CheckResult`: `runId`, `repo`, `image`, `status: "pass" | "fail" | "error"`, `finishedAt`; optional `failedStep`, `cause`, `fixKind`, `fingerprint`, `confident: boolean`, `summary`, `mentor`, `findings: { kind: string; detail?: string }[]`, `durationMs: number` (this whole run), `resumed: boolean`,
+  `commit` (short hash of what was checked), `ready`, `database`. The others are strings. One line of comment where a name doesn't say it all.
+- `checkpointPath(runId)`: `<workDir>/checkpoints/<runId>.json`; `resultPath(runId)`: `<workDir>/results/<runId>.json`.
+- `runRepoCheck(check, deps: ToolDeps): Promise<CheckResult>`:
+  1. Set `OMEGA_TOOL_JOURNAL_DIR` to `<workDir>/journal` unless it is set: Omega then replays tool calls that finished instead of making them again.
+  2. An `OmegaRuntime({ tools, providers })` with a `ToolRegistry` that has `makeTools(deps)`, and `new ProviderRegistry().register(echoModel())` (no step of the workflow asks a model itself). An `AgentWorkflowRunner({ runtime, durability: "sync", onCheckpoint })` that saves every checkpoint with `saveJson`, which never leaves half a file.
+     Omega's option types are stricter than its API: cast to `any` where needed.
+  3. Input: `{ input: { owner, repo, image, runId } }`. When a checkpoint is there and its `completedNodeIds` do not have `out`, log `RESUME`, `continued <runId> after "plan"; skipped 3 finished step(s): clone, read, plan` (the finished steps without `input`; `after "start"` and `none` when there are none),
+     and `runner.resume(workflow, input, { checkpoint })`. Else `runner.run(workflow, input)`.
+  4. The answer is in
+[… 20641 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_adc71de1a23d3f93
+tool: write_file · src/workflow.ts
+tirion: incomplete after 1m 29s · 1 tool call · 1 file · gemma-4-26b-a4b-it · 11,622 input and 647 output tokens · $0.00 · session sess_adc71de1a23d3f93
+warning: stopped at the model-request limit for one turn before the work was finished. Tirion used all 1 model requests available for this turn · continue it in the session with `tirion --resume sess_adc71de1a23d3f93`
+
+===== 2026-12-23T10:29:48.396Z gemma-4-26b-a4b-it
+----- to Tirion
+Write `src/workflow.ts` and `src/runner.ts` again: one new hire's check as an Omega workflow that survives a `kill -9` at any moment. `tests/kill-resume.test.ts` really kills it. `src/fix/flow.ts`, shown below, uses Omega in the same way: tools, runner, checkpoints, resume.
+
+## `src/workflow.ts`: `checkWorkflow()`
+
+`defineWorkflow({ id: "night-hire-check", name, description, steps })` from `@future-agi/omega-core` returns `{ workflow }`; return the workflow. Steps run one after the other: `inputStep()`, five `toolStep(id, toolName, { arguments })`, and `outputStep("out", { inputFrom: "nodes.diagnose" })`.
+
+| Step | Tool | Arguments: from the input `{{input.x}}`, from an earlier step `{{nodes.<step>.content.x}}` |
+| --- | --- | --- |
+| `clone` | `clone_repo` | input: owner, repo, runId. Also `retry: { maxAttempts: 3, backoffMs: 5000 }` |
+| `read` | `read_readme` | clone: dir; input: repo |
+| `plan` | `plan_script` | read: readme, files; input: image, repo |
+| `attempt` | `attempt_setup` | clone: dir; plan: script, stepCount; read: database; input: image, runId, repo |
+| `diagnose` | `diagnose_failure` | attempt: exitCode, timedOut, failedStep, stdoutTail, stderrTail, errors; plan: findings; read: hasReadme; input: repo |
+
+## `src/runner.ts`
+
+- `interface RepoCheck { nightId: string; owner: string; repo: string; image: string; runId: string }`
+- `interface CheckResult`: `runId`, `repo`, `image`, `status: "pass" | "fail" | "error"`, `finishedAt`; optional `failedStep`, `cause`, `fixKind`, `fingerprint`, `confident: boolean`, `summary`, `mentor`, `findings: { kind: string; detail?: string }[]`, `durationMs: number` (this whole run), `resumed: boolean`,
+  `commit` (short hash of what was checked), `ready`, `database`. The others are strings. One line of comment where a name doesn't say it all.
+- `checkpointPath(runId)`: `<workDir>/checkpoints/<runId>.json`; `resultPath(runId)`: `<workDir>/results/<runId>.json`.
+- `runRepoCheck(check, deps: ToolDeps): Promise<CheckResult>`:
+  1. Set `OMEGA_TOOL_JOURNAL_DIR` to `<workDir>/journal` unless it is set: Omega then replays tool calls that finished instead of making them again.
+  2. An `OmegaRuntime({ tools, providers })` with a `ToolRegistry` that has `makeTools(deps)`, and `new ProviderRegistry().register(echoModel())` (no step of the workflow asks a model itself). An `AgentWorkflowRunner({ runtime, durability: "sync", onCheckpoint })` that saves every checkpoint with `saveJson`, which never leaves half a file.
+     Omega's option types are stricter than its API: cast to `any` where needed.
+  3. Input: `{ input: { owner, repo, image, runId } }`. When a checkpoint is there and its `completedNodeIds` do not have `out`, log `RESUME`, `continued <runId> after "plan"; skipped 3 finished step(s): clone, read, plan` (the finished steps without `input`; `after "start"` and `none` when there are none),
+     and `runner.resume(workflow, input, { checkpoint })`. Else `runner.run(workflow, input)`.
+  4. The answer is in
+[… 20731 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_fc2e55ee62bff8bd
+tirion: provider retry 1 · server error · retrying in 0s · This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: write_file · src/runner.ts
+tirion: incomplete after 2m 09s · 1 tool call · 1 file · gemma-4-26b-a4b-it · 11,648 input and 2,229 output tokens · $0.00 · session sess_fc2e55ee62bff8bd
+warning: stopped at the model-request limit for one turn before the work was finished. Tirion used all 1 model requests available for this turn · continue it in the session with `tirion --resume sess_fc2e55ee62bff8bd`
+
+===== 2026-12-23T10:32:00.831Z gemma-4-26b-a4b-it
+----- to Tirion
+The model was overloaded. Go on with the step the first message names.
+----- from Tirion
+tirion: session sess_fc2e55ee62bff8bd
+tirion: provider retry 1 · server error · retrying in 0s · This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tirion: failed after 1m 39s · no tool calls · gemma-4-26b-a4b-it · session sess_fc2e55ee62bff8bd
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 16000, model: gemma-4-26b, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 59.266265184s.; the exhausted quota counts input tokens, with a stated limit of 16000. Every request carries tool schemas, instructions, and any AGENTS.md ahead of your prompt — Tirion budgets 12000 tokens for that framing alone — so if one request exceeds the limit, waiting cannot clear it and a model with a larger token quota is the fix
+  next: wait 1m 00s, then retry it in the session with `tirion --resume sess_fc2e55ee62bff8bd`
+
+===== 2026-12-23T10:34:00.207Z gemma-4-26b-a4b-it
+----- to Tirion
+The limit has passed. Go on with the step the first message names.
+----- from Tirion
+tirion: session sess_fc2e55ee62bff8bd
+tirion: provider retry 1 · server error · retrying in 0s · This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tirion: failed after 34s · no tool calls · gemma-4-26b-a4b-it · session sess_fc2e55ee62bff8bd
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 16000, model: gemma-4-26b, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 59.920830511s.; the exhausted quota counts input tokens, with a stated limit of 16000. Every request carries tool schemas, instructions, and any AGENTS.md ahead of your prompt — Tirion budgets 12000 tokens for that framing alone — so if one request exceeds the limit, waiting cannot clear it and a model with a larger token quota is the fix
+  next: wait 1m 00s, then retry it in the session with `tirion --resume sess_fc2e55ee62bff8bd`
+
+===== 2026-12-23T10:36:00.385Z gemma-4-26b-a4b-it
+----- to Tirion
+The limit has passed. Go on with the step the first message names.
+----- from Tirion
+tirion: session sess_fc2e55ee62bff8bd
+tirion: provider retry 1 · server error · retrying in 0s · This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tirion: failed after 53s · no tool calls · gemma-4-26b-a4b-it · session sess_fc2e55ee62bff8bd
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 16000, model: gemma-4-26b, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 59.820904272s.; the exhausted quota counts input tokens, with a stated limit of 16000. Every request carries tool schemas, instructions, and any AGENTS.md ahead of your prompt — Tirion budgets 12000 tokens for that framing alone — so if one request exceeds the limit, waiting cannot clear it and a model with a larger token quota is the fix
+  next: wait 1m 00s, then retry it in the session with `tirion --resume sess_fc2e55ee62bff8bd`
+
+===== 2026-12-23T10:38:00.659Z gemma-4-26b-a4b-it
+----- to Tirion
+The limit has passed. Go on with the step the first message names.
+----- from Tirion
+tirion: session sess_fc2e55ee62bff8bd
+tirion: provider retry 1 · server error · retrying in 0s · This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tirion: failed after 54s · no tool calls · gemma-4-26b-a4b-it · session sess_fc2e55ee62bff8bd
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 16000, model: gemma-4-26b, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 59.70776089s.; the exhausted quota counts input tokens, with a stated limit of 16000. Every request carries tool schemas, instructions, and any AGENTS.md ahead of your prompt — Tirion budgets 12000 tokens for that framing alone — so if one request exceeds the limit, waiting cannot clear it and a model with a larger token quota is the fix
+  next: wait 1m 00s, then retry it in the session with `tirion --resume sess_fc2e55ee62bff8bd`
+
+===== 2026-12-23T10:42:00.458Z gemini-3.1-flash-lite-preview
+----- to Tirion
+Write `src/workflow.ts` and `src/runner.ts` again: one new hire's check as an Omega workflow that survives a `kill -9` at any moment. `tests/kill-resume.test.ts` really kills it. `src/fix/flow.ts`, shown below, uses Omega in the same way: tools, runner, checkpoints, resume.
+
+## `src/workflow.ts`: `checkWorkflow()`
+
+`defineWorkflow({ id: "night-hire-check", name, description, steps })` from `@future-agi/omega-core` returns `{ workflow }`; return the workflow. Steps run one after the other: `inputStep()`, five `toolStep(id, toolName, { arguments })`, and `outputStep("out", { inputFrom: "nodes.diagnose" })`.
+
+| Step | Tool | Arguments: from the input `{{input.x}}`, from an earlier step `{{nodes.<step>.content.x}}` |
+| --- | --- | --- |
+| `clone` | `clone_repo` | input: owner, repo, runId. Also `retry: { maxAttempts: 3, backoffMs: 5000 }` |
+| `read` | `read_readme` | clone: dir; input: repo |
+| `plan` | `plan_script` | read: readme, files; input: image, repo |
+| `attempt` | `attempt_setup` | clone: dir; plan: script, stepCount; read: database; input: image, runId, repo |
+| `diagnose` | `diagnose_failure` | attempt: exitCode, timedOut, failedStep, stdoutTail, stderrTail, errors; plan: findings; read: hasReadme; input: repo |
+
+## `src/runner.ts`
+
+- `interface RepoCheck { nightId: string; owner: string; repo: string; image: string; runId: string }`
+- `interface CheckResult`: `runId`, `repo`, `image`, `status: "pass" | "fail" | "error"`, `finishedAt`; optional `failedStep`, `cause`, `fixKind`, `fingerprint`, `confident: boolean`, `summary`, `mentor`, `findings: { kind: string; detail?: string }[]`, `durationMs: number` (this whole run), `resumed: boolean`,
+  `commit` (short hash of what was checked), `ready`, `database`. The others are strings. One line of comment where a name doesn't say it all.
+- `checkpointPath(runId)`: `<workDir>/checkpoints/<runId>.json`; `resultPath(runId)`: `<workDir>/results/<runId>.json`.
+- `runRepoCheck(check, deps: ToolDeps): Promise<CheckResult>`:
+  1. Set `OMEGA_TOOL_JOURNAL_DIR` to `<workDir>/journal` unless it is set: Omega then replays tool calls that finished instead of making them again.
+  2. An `OmegaRuntime({ tools, providers })` with a `ToolRegistry` that has `makeTools(deps)`, and `new ProviderRegistry().register(echoModel())` (no step of the workflow asks a model itself). An `AgentWorkflowRunner({ runtime, durability: "sync", onCheckpoint })` that saves every checkpoint with `saveJson`, which never leaves half a file.
+     Omega's option types are stricter than its API: cast to `any` where needed.
+  3. Input: `{ input: { owner, repo, image, runId } }`. When a checkpoint is there and its `completedNodeIds` do not have `out`, log `RESUME`, `continued <runId> after "plan"; skipped 3 finished step(s): clone, read, plan` (the finished steps without `input`; `after "start"` and `none` when there are none),
+     and `runner.resume(workflow, input, { checkpoint })`. Else `runner.run(workflow, input)`.
+  4. The answer is in
+[… 26773 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_7af8cd64b55c3947
+tirion: failed after 1s · no tool calls · gemini-3.1-flash-lite-preview · $0.00 · session sess_7af8cd64b55c3947
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.1-flash-lite, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 21h17m59.541219044s. · wait for Google's daily reset or ask Google for more quota
+  next: wait for Google's daily reset or ask Google for more quota, then continue it in the session with `tirion --resume sess_7af8cd64b55c3947`, or now on another provider's model with `tirion --resume sess_7af8cd64b55c3947 --build-provider-profile <profile> --build-base-model <id>`
+
+===== 2026-12-23T10:42:30.851Z gemini-3.5-flash-lite
+----- to Tirion
+Write `src/workflow.ts` and `src/runner.ts` again: one new hire's check as an Omega workflow that survives a `kill -9` at any moment. `tests/kill-resume.test.ts` really kills it. `src/fix/flow.ts`, shown below, uses Omega in the same way: tools, runner, checkpoints, resume.
+
+## `src/workflow.ts`: `checkWorkflow()`
+
+`defineWorkflow({ id: "night-hire-check", name, description, steps })` from `@future-agi/omega-core` returns `{ workflow }`; return the workflow. Steps run one after the other: `inputStep()`, five `toolStep(id, toolName, { arguments })`, and `outputStep("out", { inputFrom: "nodes.diagnose" })`.
+
+| Step | Tool | Arguments: from the input `{{input.x}}`, from an earlier step `{{nodes.<step>.content.x}}` |
+| --- | --- | --- |
+| `clone` | `clone_repo` | input: owner, repo, runId. Also `retry: { maxAttempts: 3, backoffMs: 5000 }` |
+| `read` | `read_readme` | clone: dir; input: repo |
+| `plan` | `plan_script` | read: readme, files; input: image, repo |
+| `attempt` | `attempt_setup` | clone: dir; plan: script, stepCount; read: database; input: image, runId, repo |
+| `diagnose` | `diagnose_failure` | attempt: exitCode, timedOut, failedStep, stdoutTail, stderrTail, errors; plan: findings; read: hasReadme; input: repo |
+
+## `src/runner.ts`
+
+- `interface RepoCheck { nightId: string; owner: string; repo: string; image: string; runId: string }`
+- `interface CheckResult`: `runId`, `repo`, `image`, `status: "pass" | "fail" | "error"`, `finishedAt`; optional `failedStep`, `cause`, `fixKind`, `fingerprint`, `confident: boolean`, `summary`, `mentor`, `findings: { kind: string; detail?: string }[]`, `durationMs: number` (this whole run), `resumed: boolean`,
+  `commit` (short hash of what was checked), `ready`, `database`. The others are strings. One line of comment where a name doesn't say it all.
+- `checkpointPath(runId)`: `<workDir>/checkpoints/<runId>.json`; `resultPath(runId)`: `<workDir>/results/<runId>.json`.
+- `runRepoCheck(check, deps: ToolDeps): Promise<CheckResult>`:
+  1. Set `OMEGA_TOOL_JOURNAL_DIR` to `<workDir>/journal` unless it is set: Omega then replays tool calls that finished instead of making them again.
+  2. An `OmegaRuntime({ tools, providers })` with a `ToolRegistry` that has `makeTools(deps)`, and `new ProviderRegistry().register(echoModel())` (no step of the workflow asks a model itself). An `AgentWorkflowRunner({ runtime, durability: "sync", onCheckpoint })` that saves every checkpoint with `saveJson`, which never leaves half a file.
+     Omega's option types are stricter than its API: cast to `any` where needed.
+  3. Input: `{ input: { owner, repo, image, runId } }`. When a checkpoint is there and its `completedNodeIds` do not have `out`, log `RESUME`, `continued <runId> after "plan"; skipped 3 finished step(s): clone, read, plan` (the finished steps without `input`; `after "start"` and `none` when there are none),
+     and `runner.resume(workflow, input, { checkpoint })`. Else `runner.run(workflow, input)`.
+  4. The answer is in
+[… 26773 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_af68c3414dd82af0
+tirion: failed after 1s · no tool calls · gemini-3.5-flash-lite · $0.00 · session sess_af68c3414dd82af0
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.5-flash-lite, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 21h17m29.266525156s. · wait for Google's daily reset or ask Google for more quota
+  next: wait for Google's daily reset or ask Google for more quota, then continue it in the session with `tirion --resume sess_af68c3414dd82af0`, or now on another provider's model with `tirion --resume sess_af68c3414dd82af0 --build-provider-profile <profile> --build-base-model <id>`
+
+===== 2026-12-23T10:44:13.891Z gemini-4-hydrogen
+----- to Tirion
+Write `src/workflow.ts` and `src/runner.ts` again: one new hire's check as an Omega workflow that survives a `kill -9` at any moment. `tests/kill-resume.test.ts` really kills it. `src/fix/flow.ts`, shown below, uses Omega in the same way: tools, runner, checkpoints, resume.
+
+## `src/workflow.ts`: `checkWorkflow()`
+
+`defineWorkflow({ id: "night-hire-check", name, description, steps })` from `@future-agi/omega-core` returns `{ workflow }`; return the workflow. Steps run one after the other: `inputStep()`, five `toolStep(id, toolName, { arguments })`, and `outputStep("out", { inputFrom: "nodes.diagnose" })`.
+
+| Step | Tool | Arguments: from the input `{{input.x}}`, from an earlier step `{{nodes.<step>.content.x}}` |
+| --- | --- | --- |
+| `clone` | `clone_repo` | input: owner, repo, runId. Also `retry: { maxAttempts: 3, backoffMs: 5000 }` |
+| `read` | `read_readme` | clone: dir; input: repo |
+| `plan` | `plan_script` | read: readme, files; input: image, repo |
+| `attempt` | `attempt_setup` | clone: dir; plan: script, stepCount; read: database; input: image, runId, repo |
+| `diagnose` | `diagnose_failure` | attempt: exitCode, timedOut, failedStep, stdoutTail, stderrTail, errors; plan: findings; read: hasReadme; input: repo |
+
+## `src/runner.ts`
+
+- `interface RepoCheck { nightId: string; owner: string; repo: string; image: string; runId: string }`
+- `interface CheckResult`: `runId`, `repo`, `image`, `status: "pass" | "fail" | "error"`, `finishedAt`; optional `failedStep`, `cause`, `fixKind`, `fingerprint`, `confident: boolean`, `summary`, `mentor`, `findings: { kind: string; detail?: string }[]`, `durationMs: number` (this whole run), `resumed: boolean`,
+  `commit` (short hash of what was checked), `ready`, `database`. The others are strings. One line of comment where a name doesn't say it all.
+- `checkpointPath(runId)`: `<workDir>/checkpoints/<runId>.json`; `resultPath(runId)`: `<workDir>/results/<runId>.json`.
+- `runRepoCheck(check, deps: ToolDeps): Promise<CheckResult>`:
+  1. Set `OMEGA_TOOL_JOURNAL_DIR` to `<workDir>/journal` unless it is set: Omega then replays tool calls that finished instead of making them again.
+  2. An `OmegaRuntime({ tools, providers })` with a `ToolRegistry` that has `makeTools(deps)`, and `new ProviderRegistry().register(echoModel())` (no step of the workflow asks a model itself). An `AgentWorkflowRunner({ runtime, durability: "sync", onCheckpoint })` that saves every checkpoint with `saveJson`, which never leaves half a file.
+     Omega's option types are stricter than its API: cast to `any` where needed.
+  3. Input: `{ input: { owner, repo, image, runId } }`. When a checkpoint is there and its `completedNodeIds` do not have `out`, log `RESUME`, `continued <runId> after "plan"; skipped 3 finished step(s): clone, read, plan` (the finished steps without `input`; `after "start"` and `none` when there are none),
+     and `runner.resume(workflow, input, { checkpoint })`. Else `runner.run(workflow, input)`.
+  4. The answer is in
+[… 21693 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_9b3a1d9b9afbc60b
+tool: write_file · src/runner.ts
+tirion: incomplete after 24s · 1 tool call · 1 file · gemini-4-hydrogen · 12,001 input and 6,085 output tokens · $0.06 · session sess_9b3a1d9b9afbc60b
+warning: stopped at the model-request limit for one turn before the work was finished. Tirion used all 1 model requests available for this turn · continue it in the session with `tirion --resume sess_9b3a1d9b9afbc60b`

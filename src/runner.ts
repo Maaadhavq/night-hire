@@ -1,11 +1,17 @@
-// Runs (or resumes) one New Hire check with Omega's workflow runner and a checkpoint saved after every step.
+// Runs a single repository check as an Omega workflow with checkpoint and resume.
 import fs from "node:fs";
 import path from "node:path";
-import { AgentWorkflowRunner, OmegaRuntime, ToolRegistry, ProviderRegistry, echoModel } from "@future-agi/omega-core";
+import {
+  AgentWorkflowRunner,
+  OmegaRuntime,
+  ToolRegistry,
+  ProviderRegistry,
+  echoModel,
+} from "@future-agi/omega-core";
 import { workDir } from "./paths.js";
-import { saveJson, loadJson } from "./state.js";
-import { checkWorkflow } from "./workflow.js";
+import { loadJson, saveJson } from "./state.js";
 import { makeTools, type ToolDeps } from "./tools.js";
+import { checkWorkflow } from "./workflow.js";
 
 export interface RepoCheck {
   nightId: string;
@@ -20,6 +26,7 @@ export interface CheckResult {
   repo: string;
   image: string;
   status: "pass" | "fail" | "error";
+  finishedAt: string;
   failedStep?: string;
   cause?: string;
   fixKind?: string;
@@ -28,84 +35,195 @@ export interface CheckResult {
   summary?: string;
   mentor?: string;
   findings?: { kind: string; detail?: string }[];
+  // Duration of this whole run in milliseconds.
   durationMs?: number;
-  finishedAt: string;
   resumed?: boolean;
-  /** Short SHA of the commit that was checked. */
+  // Short git hash of what was checked.
   commit?: string;
-  /** What the app did once it was up ("the app answered on port 8000"). */
   ready?: string;
-  /** Set when the new hire got the empty PostgreSQL the README asks for ("ready"), or it did not start ("failed"). */
   database?: string;
 }
 
-export const checkpointPath = (runId: string) => path.join(workDir, "checkpoints", `${runId}.json`);
-export const resultPath = (runId: string) => path.join(workDir, "results", `${runId}.json`);
+export function checkpointPath(runId: string): string {
+  return path.join(workDir, "checkpoints", `${runId}.json`);
+}
 
-export async function runRepoCheck(check: RepoCheck, deps: ToolDeps): Promise<CheckResult> {
-  // Omega's tool journal: a resumed run replays tool calls that already succeeded instead of repeating them.
-  process.env.OMEGA_TOOL_JOURNAL_DIR ||= path.join(workDir, "journal");
-  fs.mkdirSync(path.join(workDir, "checkpoints"), { recursive: true });
-  fs.mkdirSync(path.join(workDir, "results"), { recursive: true });
+export function resultPath(runId: string): string {
+  return path.join(workDir, "results", `${runId}.json`);
+}
 
+function nonEmpty(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+function parseConfident(value: unknown): boolean | undefined {
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return undefined;
+}
+
+function buildRunner(deps: ToolDeps, onCheckpoint: (cp: unknown) => void): AgentWorkflowRunner {
   const tools = new ToolRegistry();
-  for (const t of makeTools(deps)) tools.register(t as any);
-  const runtime = new OmegaRuntime({ tools, providers: new ProviderRegistry().register(echoModel()) } as any);
-  const cpFile = checkpointPath(check.runId);
-  const runner = new AgentWorkflowRunner({
+  for (const tool of makeTools(deps)) {
+    tools.register(tool as any);
+  }
+  const runtime = new OmegaRuntime({
+    tools,
+    providers: new ProviderRegistry().register(echoModel()),
+  } as any);
+  return new AgentWorkflowRunner({
     runtime,
     durability: "sync",
-    onCheckpoint: (cp: unknown) => saveJson(cpFile, cp), // temp file + rename: never half-written
+    onCheckpoint,
   } as any);
+}
 
-  const workflow = checkWorkflow();
-  const input = { input: { owner: check.owner, repo: check.repo, image: check.image, runId: check.runId } };
-  const started = Date.now();
-  const saved: any = loadJson(cpFile, null);
-  let out: any;
-  let resumed = false;
-  if (saved && Array.isArray(saved.completedNodeIds) && !saved.completedNodeIds.includes("out")) {
-    resumed = true;
-    const done = saved.completedNodeIds.filter((id: string) => id !== "input");
-    deps.event("RESUME", check.repo, null, `continued ${check.runId} after "${done[done.length - 1] ?? "start"}"; skipped ${done.length} finished step(s): ${done.join(", ") || "none"}`);
-    out = await runner.resume(workflow, input as any, { checkpoint: saved } as any);
-  } else {
-    out = await runner.run(workflow, input as any);
+function loadResumableCheckpoint(cpFile: string): any | null {
+  if (!fs.existsSync(cpFile)) return null;
+  const cp = loadJson(cpFile, null);
+  if (!cp || !Array.isArray(cp.completedNodeIds) || cp.completedNodeIds.includes("out")) {
+    return null;
   }
+  return cp;
+}
 
-  const content = out?.output?.content ?? {};
-  const failed = out?.status !== "succeeded";
-  const result: CheckResult = {
+function logResume(checkpoint: any, check: RepoCheck, deps: ToolDeps): void {
+  const done = Array.from(
+    new Set((checkpoint.completedNodeIds as string[]).filter((id) => id !== "input" && id !== "out")),
+  );
+  if (done.length > 0) {
+    const lastStep = done[done.length - 1];
+    deps.event(
+      "RESUME",
+      check.repo,
+      null,
+      `continued ${check.runId} after "${lastStep}"; skipped ${done.length} finished step(s): ${done.join(", ")}`,
+    );
+    return;
+  }
+  deps.event("RESUME", check.repo, null, `continued ${check.runId} after "start"; skipped 0 finished step(s): none`);
+}
+
+function extractFindings(raw: unknown): { kind: string; detail?: string }[] | undefined {
+  const text = nonEmpty(raw);
+  if (!text) return undefined;
+  const items = text
+    .split(",")
+    .map((k) => k.trim())
+    .filter(Boolean)
+    .map((kind) => ({ kind }));
+  return items.length > 0 ? items : undefined;
+}
+
+function buildErrorResult(
+  check: RepoCheck,
+  out: any,
+  durationMs: number,
+  resumed: boolean,
+): CheckResult {
+  const raw = out?.error ?? out?.output ?? out;
+  const detail = typeof raw === "string" ? raw : JSON.stringify(raw);
+  return {
     runId: check.runId,
     repo: check.repo,
     image: check.image,
-    status: failed ? "error" : content.status === "pass" ? "pass" : "fail",
-    failedStep: content.failedStep ?? undefined,
-    cause: failed ? "crew-error" : content.cause,
-    fixKind: failed ? "infra" : content.fixKind,
-    fingerprint: content.fingerprint || undefined,
-    confident: content.confident === "true" || content.confident === true,
-    summary: failed ? `The check itself failed: ${JSON.stringify(out?.output?.error ?? out?.output ?? "unknown").slice(0, 200)}` : content.summary,
-    mentor: content.mentor || undefined,
-    findings: [],
-    durationMs: Date.now() - started,
+    status: "error",
     finishedAt: new Date().toISOString(),
+    cause: "crew-error",
+    fixKind: "infra",
+    summary: `The check itself failed: ${String(detail ?? "").slice(0, 200)}`,
+    durationMs,
     resumed,
   };
-  // Findings from the plan step, for the morning report; the commit from the clone step.
-  const cp: any = loadJson(cpFile, null);
-  const sha = cp?.state?.nodes?.clone?.content?.sha;
-  if (sha && sha !== "local") result.commit = String(sha);
-  const kinds = String(cp?.state?.nodes?.plan?.content?.findings ?? "").split(",").filter(Boolean);
-  result.findings = kinds.map((kind) => ({ kind }));
-  const attempt = cp?.state?.nodes?.attempt?.content ?? {};
-  if (attempt.ready) result.ready = String(attempt.ready);
-  if (attempt.database) result.database = String(attempt.database);
-  if (!failed) {
-    saveJson(resultPath(check.runId), result);
-    deps.event("RESULT", check.repo, null, `${result.status}${result.cause && result.cause !== "none" ? `: ${result.cause}` : ""} on ${check.image.split("/").pop()}`, result);
-  } else {
-    deps.event("ERROR", check.repo, null, result.summary ?? "check failed");
+}
+
+function buildResult(
+  check: RepoCheck,
+  out: any,
+  lastCp: any,
+  durationMs: number,
+  resumed: boolean,
+): CheckResult {
+  if (out?.status !== "succeeded") {
+    return buildErrorResult(check, out, durationMs, resumed);
   }
+  const ans = out?.output?.content ?? {};
+  const nodes = lastCp?.state?.nodes ?? {};
+  const sha = nonEmpty(nodes.clone?.content?.sha);
+  const commit = sha && sha !== "local" ? sha : undefined;
+  return {
+    runId: check.runId,
+    repo: check.repo,
+    image: check.image,
+    status: ans.status === "pass" ? "pass" : "fail",
+    finishedAt: new Date().toISOString(),
+    failedStep: nonEmpty(ans.failedStep),
+    cause: nonEmpty(ans.cause),
+    fixKind: nonEmpty(ans.fixKind),
+    fingerprint: nonEmpty(ans.fingerprint),
+    confident: parseConfident(ans.confident),
+    summary: nonEmpty(ans.summary),
+    mentor: nonEmpty(ans.mentor),
+    findings: extractFindings(nodes.plan?.content?.findings),
+    durationMs,
+    resumed,
+    commit,
+    ready: nonEmpty(nodes.attempt?.content?.ready),
+    database: nonEmpty(nodes.attempt?.content?.database),
+  };
+}
+
+function recordOutcome(check: RepoCheck, result: CheckResult, deps: ToolDeps): void {
+  if (result.status === "error") {
+    deps.event("ERROR", check.repo, null, result.summary ?? "The check itself failed");
+    return;
+  }
+  saveJson(resultPath(check.runId), result);
+  const shortImage = check.image.split("/").pop() || check.image;
+  const msg = result.status === "pass"
+    ? `pass on ${shortImage}`
+    : `${result.cause ? `fail: ${result.cause}` : "fail"} on ${shortImage}`;
+  deps.event("RESULT", check.repo, null, msg, result);
+}
+
+export async function runRepoCheck(check: RepoCheck, deps: ToolDeps): Promise<CheckResult> {
+  // Replay finished tool calls on resume instead of running them again.
+  process.env.OMEGA_TOOL_JOURNAL_DIR ||= path.join(workDir, "journal");
+  const startTime = Date.now();
+  const cpFile = checkpointPath(check.runId);
+  fs.mkdirSync(path.dirname(cpFile), { recursive: true });
+
+  const saved = loadResumableCheckpoint(cpFile);
+  let lastCp: any = saved;
+  const runner = buildRunner(deps, (cp) => {
+    lastCp = cp;
+    saveJson(cpFile, cp);
+  });
+
+  const workflow = checkWorkflow();
+  const input = {
+    input: {
+      owner: check.owner,
+      repo: check.repo,
+      image: check.image,
+      runId: check.runId,
+    },
+  };
+
+  const resumed = saved !== null;
+  let out: any;
+  try {
+    if (saved) {
+      logResume(saved, check, deps);
+      out = await runner.resume(workflow as any, input as any, { checkpoint: saved } as any);
+    } else {
+      out = await runner.run(workflow as any, input as any);
+    }
+  } catch (err: any) {
+    out = { status: "error", error: err?.message ?? String(err) };
+  }
+
+  const result = buildResult(check, out, lastCp, Date.now() - startTime, resumed);
+  recordOutcome(check, result, deps);
   return result;
 }
