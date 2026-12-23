@@ -144,7 +144,7 @@ const series = (v: string) => v.split(".").slice(0, 2).join(".");
  * have a build for Python 3.14, so the limit has to be <1.8 or higher). Null when the requirement isn't open-ended.
  */
 export async function releaseChoice(pkg: string, requirements: string, py: string, get: Fetcher = politeFetch): Promise<string | null> {
-  const open = requirements.split("\n").map((l) => /^\s*([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]]*\])?\s*(?:>=\s*(\d+(?:\.\d+)*))?\s*(?:[;#].*)?$/.exec(l)).find((m) => m && norm(m[1]) === norm(pkg));
+  const open = requirements.split("\n").map((l) => /^\s{0,99}([A-Za-z0-9][\w.-]{0,99})(?:\[[^\]]{0,99}\])?\s{0,99}(?:>=\s{0,99}(\d{1,9}(?:\.\d{1,9}){0,9})\s{0,99})?(?:[;#].*)?$/.exec(l)).find((m) => m && norm(m[1]) === norm(pkg));
   if (!open) return null;
   const meta = await get(`https://pypi.org/pypi/${open[1]}/json`);
   const releases = ((meta?.releases ?? []) as string[]).filter((v) => numeric(v) && (!open[2] || cmp(v, open[2]) >= 0)).sort(cmp);

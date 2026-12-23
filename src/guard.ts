@@ -203,7 +203,7 @@ function parseRequirements(reqsText: string): Map<string, ReqInfo> {
     // name, extras ("uvicorn[standard]"), then the first condition; a trailing comment is not part of it.
     const match = /^([\w.-]+)\s*(?:\[[^\]]*\])?\s*(===|==|~=|>=|<=|!=|>|<)?\s*([^\s;#,]*)/.exec(trimmed);
     if (match) {
-      map.set(match[1].toLowerCase(), { raw: trimmed.replace(/\s+#.*$/, ""), op: match[2] ?? "", version: match[3] ?? "" });
+      map.set(match[1].toLowerCase(), { raw: trimmed.split(/\s#/, 1)[0].trimEnd(), op: match[2] ?? "", version: match[3] ?? "" });
     }
   }
   return map;

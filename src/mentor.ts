@@ -6,7 +6,7 @@ export function mentorAnswer(raw: string): string | null {
   // Drop <thought>...</thought> blocks, including an unclosed one running to the end.
   const withoutThoughts = raw.replace(/<thought>[\s\S]*?(?:<\/thought>|$)/gi, "");
   for (const line of withoutThoughts.split("\n")) {
-    const clean = line.replace(/^[*\s`]+/, "").replace(/[*\s`]+$/, "");
+    const clean = line.replace(/^[*\s`]+/, "").replace(/[*\s`]{1,99}$/, "");
     if (/^cause:.+; fix: (doc|code|needs-you|infra)/i.test(clean)) {
       return clean.slice(0, 200);
     }
