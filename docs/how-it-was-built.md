@@ -15,7 +15,7 @@ Count it yourself: `node docs/tirion-prompts/share.mjs` goes through every line 
 file                         Tirion  Claude Code  not stated
 all                            6813          634           0
 
-Tirion wrote 91% of the 7447 lines of product code, at b3fd66f.
+Tirion wrote 91% of the 7447 lines of product code, at 698a2ed.
 ```
 
 ## One task, one session, one commit

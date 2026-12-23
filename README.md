@@ -82,8 +82,9 @@ flowchart LR
   guard --> tirion
   proof -->|still fails| tirion
   sonar -->|issues| tirion
-  you ~~~ space["　　　　　　　　　　　　　　"]
-  style space fill:none,stroke:none
+  you ~~~ a[" "] ~~~ b[" "] ~~~ c[" "]
+  classDef room fill:none,stroke:none
+  class a,b,c room
 ```
 
 ## What survives a `kill -9`
