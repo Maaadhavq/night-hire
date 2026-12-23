@@ -10,8 +10,8 @@ import { spawnSync } from "node:child_process";
 import { extractSetupScript, toShellScript } from "../src/readme.js";
 import { createPodman, errorCollector, outcome } from "../src/podman.js";
 
-// The script looks at every port of the machine, so runs of this file in other copies of the repository take turns.
-const TURNS = fs.existsSync("/usr/bin/flock") ? ["/usr/bin/flock", path.join(os.tmpdir(), "night-hire-port-tests.lock"), "bash"] : ["bash"];
+// The script looks at every port of the machine and writes to /tmp, so runs of this file in other copies of the repository take turns.
+const TURNS = fs.existsSync("/usr/bin/flock") ? ["/usr/bin/flock", "/tmp/night-hire-port-tests.lock", "bash"] : ["bash"];
 const linux = { skip: process.platform === "linux" ? false : "the script runs in Linux containers" };
 
 const sh = (...lines: string[]) => {
@@ -54,7 +54,7 @@ test("PostgreSQL starts first, shares its network with the new hire, and is remo
     }, 1);
     return p;
   };
-  const r = await createPodman(spawnFn as any).runInContainer({ image: "python:3.14-slim", runId: "r1", repoDir: "/tmp/x", script: "true", timeoutSec: 10, database: "postgres/shop" });
+  const r = await createPodman(spawnFn as any).runInContainer({ image: "python:3.14-slim", runId: "r1", repoDir: "/work/x", script: "true", timeoutSec: 10, database: "postgres/shop" });
   assert.equal(r.database, "ready");
   assert.equal(r.ready, "the app answered on port 8000");
   const db = calls[0];
