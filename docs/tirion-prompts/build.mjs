@@ -112,6 +112,8 @@ function promptFor(task, hint) {
     ...(hint ? [`A hint from the reviewer: ${hint}`] : []),
     "## Files you need",
     ...shown,
+    // A small model follows the end of a long message best, and every look around sends all of it again: that eats the free tokens per minute.
+    `## Begin\n\nEverything above is current, so don't read or search for any of it again. Your first tool call writes ${task.writes.find((f) => !fs.existsSync(path.join(REPO, f))) ?? task.writes[0]}, complete.`,
   ].join("\n\n");
 }
 
