@@ -37,11 +37,15 @@ function commit(paths, subject, body) {
   if (r.code !== 0) throw new Error(`commit failed: ${r.out}`);
   return true;
 }
-/** Runs a program and keeps the end of everything it prints. `live` hears every line at once. */
-const run = (cmd, args, seconds, live) => new Promise((done) => {
+/** Runs a program and keeps the end of everything it prints. `live` hears every line at once. After `idle` seconds without a word it is stopped. */
+const run = (cmd, args, seconds, live, idle = seconds) => new Promise((done) => {
   const child = spawn(cmd, args, { cwd: REPO, stdio: ["ignore", "pipe", "pipe"], detached: true });
-  let out = "", rest = "";
+  let out = "", rest = "", quiet;
+  const stop = (why) => { out += `\n(stopped: ${why})`; try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ } };
+  const listen = () => { clearTimeout(quiet); quiet = setTimeout(stop, idle * 1000, "no answer"); };
+  listen();
   const keep = (d) => {
+    listen();
     out = (out + d).slice(-400_000);
     if (!live) return;
     const lines = (rest + d).split("\n");
@@ -50,9 +54,10 @@ const run = (cmd, args, seconds, live) => new Promise((done) => {
   };
   child.stdout.on("data", keep);
   child.stderr.on("data", keep);
-  const timer = setTimeout(() => { out += "\n(stopped: out of time)"; try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ } }, seconds * 1000);
-  child.on("close", (code) => { clearTimeout(timer); done({ code: code ?? 1, out }); });
-  child.on("error", (e) => { clearTimeout(timer); done({ code: 1, out: String(e) }); });
+  const timer = setTimeout(stop, seconds * 1000, "out of time");
+  const end = (code, more = "") => { clearTimeout(timer); clearTimeout(quiet); done({ code: code ?? 1, out: out + more }); };
+  child.on("close", (code) => end(code));
+  child.on("error", (e) => end(1, String(e)));
 });
 
 // ---------------------------------------------------------------- the task
@@ -112,7 +117,7 @@ function minuteLimit(s) {
   const m = /(?:wait|retry in) (\d+)(?:\.\d+)?s/i.exec(s);
   return Math.min(120, Number(m?.[1] ?? 60) + 5);
 }
-const busy = (s) => !/RESOURCE_EXHAUSTED/i.test(s) && /high demand|overloaded|UNAVAILABLE|server error|\b50[023]\b/i.test(s);
+const busy = (s) => !/RESOURCE_EXHAUSTED/i.test(s) && /high demand|overloaded|UNAVAILABLE|server error|\b50[023]\b|stopped: no answer/i.test(s);
 const clean = (s) => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/(AQ\.|AIza|github_pat_|ghp_)[\w.-]+/g, "[key]").replaceAll(os.homedir(), "~");
 
 async function tirion(state, text) {
@@ -120,7 +125,7 @@ async function tirion(state, text) {
   const began = Date.now();
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", "google",
     "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "60", "-C", REPO], 2400,
-    (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); });
+    (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, 300);
   const out = clean(r.out);
   state.session = /sess_[a-z0-9]+/.exec(out)?.[0] ?? state.session;
   state.said += `\n===== ${new Date().toISOString()} ${state.model}\n----- to Tirion\n${text.length > 3000 ? `${text.slice(0, 3000)}\n[… ${text.length - 3000} more characters: the files named in the task]` : text}\n----- from Tirion\n${out.trim()}\n`;
@@ -156,7 +161,7 @@ async function work_on(state, text) {
       say(`${state.task.id} permission refused: ${what.slice(0, 140)}`);
       said = `Not allowed: ${what}. Stay inside this folder, without the network and without installing anything. Everything you need is in the task. Go on where you stopped.`;
     } else if (busy(t.tail) && ++retries < 16) {
-      if (retries % 3 === 0 && order.length > 1) {
+      if ((retries % 3 === 0 || t.tail.includes("stopped: no answer")) && order.length > 1) {
         order.push(order.shift());
         goOnWithNext("stays overloaded");
         continue;
