@@ -65,7 +65,7 @@ export function versionList(names: string[]): string {
     return "";
   }
   const parts = unique.map((u) => {
-    const m = /^([A-Za-z]+)\s+(.+)$/.exec(u);
+    const m = /^([A-Za-z]+)\s+(\S.*)$/.exec(u);
     return m ? { prefix: m[1], ver: m[2] } : { prefix: "", ver: u };
   });
   const firstPrefix = parts[0].prefix;
@@ -81,7 +81,7 @@ export function sentence(text: string): string {
   if (!t) {
     return "";
   }
-  const clean = t.replace(/[.]+$/, "");
+  const clean = t.replace(/[.]{1,99}$/, "");
   return `${clean}.`;
 }
 

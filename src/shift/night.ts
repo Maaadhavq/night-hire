@@ -26,11 +26,11 @@ export function shiftStatePath(): string {
 }
 
 export function tagOf(image: string): string {
-  return image.split(":").pop()?.replace(/-.*$/, "") || image;
+  return image.split(":").pop()?.split("-", 1)[0] || image;
 }
 
 export function repoLabel(repo: string): string {
-  const normalized = repo.replace(/\\/g, "/").replace(/\/+$/, "");
+  const normalized = repo.replace(/\\/g, "/").replace(/\/{1,99}$/, "");
   const parts = normalized.split("/");
   return parts[parts.length - 1] || repo;
 }
