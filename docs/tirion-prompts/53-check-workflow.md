@@ -1,4 +1,4 @@
-Write `src/workflow.ts` and `src/runner.ts` again: one new hire's check as an Omega workflow that survives a `kill -9` at any moment. Read `src/tools.ts` (the five tools, their inputs and what they return), `src/state.ts`, and `tests/kill-resume.test.ts`, which really kills it.
+Write `src/workflow.ts` and `src/runner.ts` again: one new hire's check as an Omega workflow that survives a `kill -9` at any moment. `tests/kill-resume.test.ts` really kills it. `src/fix/flow.ts`, shown below, uses Omega in the same way: tools, runner, checkpoints, resume.
 
 ## `src/workflow.ts`: `checkWorkflow()`
 
