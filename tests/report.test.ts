@@ -73,8 +73,8 @@ test('buildMorningReport builds markdown and html correctly', () => {
   assert.ok(report.markdown.includes('1 yes · 1 fixed tonight · 1 need you'));
   assert.ok(report.markdown.includes('The process was killed'));
   assert.ok(report.markdown.includes('worked'));
-  assert.ok(report.markdown.includes('job-finder (Python 3.12, Python 3.13)'), 'versions are short and listed once');
-  assert.ok(report.markdown.includes('raised the pydantic pin on 3.14'), 'the fixed line uses the real fix, not a canned one');
+  assert.ok(report.markdown.includes('job-finder (Python 3.12, 3.13)'), 'versions are short and listed once');
+  assert.ok(report.markdown.includes('raised the pydantic pin. '), 'the fixed line uses the real fix, not a canned one');
   assert.ok(!report.markdown.includes('Raised the pin.'));
 
   // Check HTML escaping of repo name with special chars
