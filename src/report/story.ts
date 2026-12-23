@@ -43,7 +43,7 @@ function cleanTitle(title?: string): string {
   if (t.startsWith("Night Hire: ")) {
     t = t.slice("Night Hire: ".length).trim();
   }
-  t = t.replace(/[.]+$/, "");
+  t = t.replace(/[.]{1,99}$/, "");
   const backticks = (t.match(/`/g) || []).length;
   if (backticks % 2 !== 0) {
     const lastIdx = t.lastIndexOf("`");
@@ -134,7 +134,7 @@ export function problems(project: Project): string[] {
       const causeWords = mMatch ? mMatch[1].trim() : summary;
       why = `Setup failed; the Mentor's guess: ${causeWords}`;
     } else {
-      why = summary ? summary.replace(/[.]+$/, "") : cause;
+      why = summary ? summary.replace(/[.]{1,99}$/, "") : cause;
     }
 
     let next = "";

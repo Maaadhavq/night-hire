@@ -93,7 +93,7 @@ function renderSvg(night: Night): string {
   for (const ev of events) {
     if (ev.kind === "RESULT" && ev.msg) {
       const ts = Date.parse(ev.ts);
-      if (isNaN(ts) || ts < start || ts > end) continue;
+      if (Number.isNaN(ts) || ts < start || ts > end) continue;
       const x = 20 + ((ts - start) / durationMs) * 720;
       const lower = ev.msg.toLowerCase();
       let color = "";
@@ -111,7 +111,7 @@ function renderSvg(night: Night): string {
   for (const ev of events) {
     if (ev.kind === "FIX" && ev.msg) {
       const ts = Date.parse(ev.ts);
-      if (isNaN(ts) || ts < start || ts > end) continue;
+      if (Number.isNaN(ts) || ts < start || ts > end) continue;
       if (ev.msg.startsWith("Tirion is fixing") || ev.msg.startsWith("Tirion gets another try")) {
         const x = 20 + ((ts - start) / durationMs) * 720;
         svg += `<line x1="${x}" y1="38" x2="${x}" y2="74" stroke="var(--fixed)" stroke-width="2"/>`;
