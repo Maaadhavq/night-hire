@@ -38,8 +38,8 @@ export async function runTirionFix(options: RunTirionFixOptions): Promise<RunTir
   // Check lock
   try {
     const lockContent = await fs.readFile(lockPath, "utf-8");
-    const pid = parseInt(lockContent.trim(), 10);
-    if (!isNaN(pid)) {
+    const pid = Number.parseInt(lockContent.trim(), 10);
+    if (!Number.isNaN(pid)) {
       try {
         process.kill(pid, 0);
         throw new Error(`Another Tirion is still editing this worktree (pid ${pid})`);

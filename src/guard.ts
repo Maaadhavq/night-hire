@@ -210,8 +210,8 @@ function parseRequirements(reqsText: string): Map<string, ReqInfo> {
 }
 
 function compareVersions(v1: string, v2: string): number {
-  const parts1 = v1.split(".").map(p => parseInt(p, 10) || 0);
-  const parts2 = v2.split(".").map(p => parseInt(p, 10) || 0);
+  const parts1 = v1.split(".").map(p => Number.parseInt(p, 10) || 0);
+  const parts2 = v2.split(".").map(p => Number.parseInt(p, 10) || 0);
   const len = Math.max(parts1.length, parts2.length);
   for (let i = 0; i < len; i++) {
     const p1 = parts1[i] || 0;
