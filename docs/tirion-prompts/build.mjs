@@ -103,6 +103,8 @@ function exportsOf(file) {
 }
 /** Types and tests of one task in one command, so that they cost one request. */
 const oneCheck = (task) => `npx tsc -p . --noEmit; node --import tsx --test ${(task.tests.length ? task.tests : ["*.test.ts"]).map(testPath).join(" ")}`;
+/** None of the task's files is there yet: the first turn only writes them, and the build script runs the types and the tests. */
+const isNew = (task) => !task.edits && task.writes.every((f) => !fs.existsSync(path.join(REPO, f)));
 function promptFor(task, hint) {
   const files = [...(task.reads ?? []), ...task.tests.map(testPath), ...(task.brings ?? []).filter((b) => b.endsWith(".ts")).map(testPath)];
   const block = (title, text) => `### ${title}\n\`\`\`\n${text.trimEnd()}\n\`\`\``;
@@ -110,15 +112,17 @@ function promptFor(task, hint) {
   return [
     fs.readFileSync(path.join(REPO, "docs", "tirion-prompts", task.spec), "utf8").trim(),
     `Files you write: ${task.writes.join(", ")}`,
-    `How to work: ${task.edits ? "change only what the task names, with small edits (apply_patch)" : "write each file whole, in one go"}. Then run the types and the tests of this task, and correct what fails. Don't run the other tests: the build script does that after you. The rules for this repository are in AGENTS.md. The files you need are below, so don't search for them; read others only when something is missing.`,
+    `How to work: ${task.edits ? "change only what the task names, with small edits (apply_patch)" : "write each file whole, in one go"}. ${isNew(task) ? "The build script runs the types and the tests after you." : "Then run the types and the tests of this task, and correct what fails. Don't run the other tests: the build script does that after you."} The rules for this repository are in AGENTS.md. The files you need are below, so don't search for them; read others only when something is missing.`,
     ...(hint ? [`A hint from the reviewer: ${hint}`] : []),
     "## Files you need",
     ...shown,
     // A small model follows the end of a long message best. Every answer of the model is one of its free requests of the day, and sends all of this again.
-    `## Begin\n\nEvery answer of yours is one request, and the free requests of the day are nearly used up: plan for about six. ${task.edits
-      ? `1: read_slice of ${task.writes.join(" and ")}, because apply_patch asks for it. 2: all edits, in one answer. 3`
-      : `${task.writes.map((f, k) => `${k + 1}: write ${f}, complete, in an answer of its own.`).join(" ")} ${task.writes.length + 1}`}: \`${oneCheck(task)}\`, as one command. Then correct what fails, and the same command again. `
-      + "No answer goes into reading or searching: everything above is current and complete, and older versions in this repository differ from the task on purpose. No `git status`, no diff, no summary: stop when the command passes.",
+    `## Begin\n\nEvery answer of yours is one request, and the free requests of the day are nearly used up. ${isNew(task)
+      ? `${task.writes.map((f, k) => `${k + 1}: write ${f}, complete, in an answer of its own.`).join(" ")} Then stop: the build script runs the types and the tests and comes back with what fails. The one tool for this is write_file; `
+      : `Plan for about six. ${task.edits
+        ? `1: read_slice of ${task.writes.join(" and ")}, because apply_patch asks for it. 2: all edits, in one answer. 3`
+        : `${task.writes.map((f, k) => `${k + 1}: write ${f}, complete, in an answer of its own.`).join(" ")} ${task.writes.length + 1}`}: \`${oneCheck(task)}\`, as one command. Then correct what fails, and the same command again. Stop when it passes. No \`git status\`, no diff; `}`
+      + "no answer goes into reading or searching: everything above is current and complete, and older versions in this repository differ from the task on purpose. No summary at the end.",
   ].join("\n\n");
 }
 
@@ -143,9 +147,8 @@ async function myTurn(model) {
 }
 async function tirion(state, text) {
   const how = state.session ? ["--resume", state.session] : ["--mode", "build"];
-  // The message holds all the files it needs. For files that don't exist yet there is nothing to read: a small model would go on reading until its requests are used up.
-  const fresh = !state.task.edits && state.task.writes.every((f) => !fs.existsSync(path.join(REPO, f)));
-  const tools = ["write_file", "apply_patch", "shell", "read_tool_output", ...(fresh ? [] : ["read_slice"])];
+  // The message holds all the files it needs. A small model would still go on reading until its requests are used up: for new files it gets the one tool that writes.
+  const tools = isNew(state.task) ? ["write_file"] : ["read_slice", "write_file", "apply_patch", "shell", "read_tool_output"];
   const began = Date.now();
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", "google",
     "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "16",
