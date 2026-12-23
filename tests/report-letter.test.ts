@@ -3,7 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { letter } from "../src/report/letter.js";
 import { readNight } from "../src/report/night.js";
-import { at, busyNight, image, nightOnDisk } from "./helpers/night.js";
+import { ready } from "../src/report/story.js";
+import { at, busyNight, image, NIGHT, nightOnDisk } from "./helpers/night.js";
 
 const LETTER = `*Night Hire · Wed 23 Dec · worked 02:04 to 08:34 IST (6 h 30 min)*
 
@@ -62,6 +63,46 @@ P.S. 2 of these pull requests share one line: raise pydantic from 2.10.4 to 2.12
 
 test("the letter of a busy night, word for word", () => {
   assert.equal(letter(readNight(busyNight().input)), LETTER);
+});
+
+test("another night: other numbers and other times in the same sentences", () => {
+  const n = nightOnDisk();
+  n.check("app", "3.14", { status: "fail", cause: "tests-fail", summary: "The test of the password rules fails.", fingerprint: "eeeeeeeeeee1" });
+  n.fix("eeeeeeeeeee1", "app", { status: "needs-you", reason: "none of the 3 tries got a fresh new hire all the way through" });
+  n.check("shop", "3.12");
+  n.write(`fixes/tickets-${NIGHT}.json`, { shop: "eeeeeeeeeee2" });
+  n.fix("eeeeeeeeeee2", "shop", { title: "Night Hire: y", pr: { number: 5, url: "https://github.com/me/shop/pull/5" }, gate: "PENDING", ticket: { message: "Remove this unused import.", rule: "python:S1128", file: "shop.py", line: 3 } });
+  n.event(1, "START", null, "started: 2 repos");
+  n.event(2, "TICKET", "app", "needs you: SonarQube found 1 secret(s) in the code (a.py line 1)", { secrets: [{ file: "a.py", line: 1, message: "x" }] });
+  for (const min of [10, 20, 30]) n.event(min, "FIX", "app", "Tirion gets another try at eeeeeeeeeee1, with what the last new hire hit");
+  for (const min of [11, 21]) n.event(min, "GUARD", "app", "rejected eeeeeeeeeee1: pin-loosened (x)");
+  for (const min of [12, 22]) n.event(min, "GATE", "shop", "SonarQube gate on PR #5: ERROR");
+  for (const [i, min] of [40, 65, 239].entries()) {
+    n.event(min, "CHAOS", null, `planned kill -9 #${i + 1}`);
+    n.event(min + 1, "RESTART", null, `picked up ${NIGHT}: 2 repos`);
+    if (i > 0) n.event(min + 1, "RESUME", "app", 'continued x after "plan"; skipped 3 finished step(s): clone, read, plan');
+  }
+  for (const [min, v] of [[100, "3.12"], [101, "3.13"]] as const) n.event(min, "ERROR", "app", `The container for this check did not start: python:${v}`);
+  n.event(131, "FIX", "app", "gemini-3.5-flash-lite's free quota for today is used up; Tirion continues on the next model");
+  const text = letter(readNight(n.input));
+  for (const line of [
+    "- **shop** [#5](https://github.com/me/shop/pull/5): Remove this unused import. (`shop.py`). SonarQube is still looking.",
+    "### Needs you (2)\n1. **app**: SonarQube found a password or key in the code (a.py line 1).",
+    "\n2. **app**: The test of the password rules fails (Python 3.14). None of Tirion's 3 tries got a new hire through, so this one is yours.",
+    "- The crew was killed on purpose 3 times (`kill -9` at 02:40, 03:05 and 05:59). It came back 3 times and went on with 2 unfinished pieces of work at the step that was cut off.",
+    "- Tirion was not right the first time: 3 changes went back with what the next new hire hit.",
+    "- The guard refused 2 changes from Tirion.",
+    "- SonarQube found problems in 2 versions of the pull requests.",
+    "- Tirion's free models ran out of quota from 04:11 on.\n",
+    "- 03:40 to 03:41, 2 times in 1 project: The container for this check did not start: python:3.12\n",
+  ]) assert.ok(text.includes(line), `${line}\n---\n${text}`);
+  const again = nightOnDisk();
+  again.check("app", "3.14", { status: "fail", cause: "no-wheel-for-python", fingerprint: "eeeeeeeeeee3" });
+  again.fix("eeeeeeeeeee3", "app", { title: "Night Hire: raise a from 1 to 2", pr: { number: 1, url: "u" }, provenOn: [image("3.13"), image("3.12")], gate: "OK" });
+  for (const min of [5, 9]) again.event(min, "RESTART", null, `picked up ${NIGHT}: 1 repos`);
+  const night = readNight(again.input);
+  assert.match(letter(night), /- The crew stopped and came back 2 times\./);
+  assert.equal(ready(night.projects[0])[0].proof, "new hires got through on Python 3.12, 3.13; SonarQube passed");
 });
 
 test("a quiet night is a short letter", () => {
