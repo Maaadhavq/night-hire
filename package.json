@@ -21,6 +21,6 @@
     "build": "tsc -p .",
     "test": "node --import tsx --test tests/*.test.ts",
     "shift": "tsx src/cli.ts shift",
-    "replay": "tsx src/cli.ts replay"
+    "plug": "tsx src/cli.ts plug"
   }
 }
