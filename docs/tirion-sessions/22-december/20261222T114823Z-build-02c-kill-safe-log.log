@@ -1,0 +1,24 @@
+tirion: session sess_9a2aebe7cfee575d
+tool: list_dir · src
+tool: read_slice · src/log.ts
+tool: list_dir · tests
+tool: read_slice · tests/log.test.ts
+tool: apply_patch · src/log.ts
+tool: apply_patch · tests/log.test.ts
+tool: shell · npm test
+tool: shell · npx tsc -p . --noEmit
+tool: read_slice · src/log.ts
+I have implemented the requested fixes in `src/log.ts` and added the corresponding tests in `tests/log.test.ts`.
+
+### Changes:
+1.  **`src/log.ts`**:
+    *   Updated `openNightLog` to check `events.jsonl` for partial/malformed lines on startup. If the last line is invalid, it is removed, a `REPAIR` event is added, and the chain is resumed from the last valid state.
+    *   Updated `openNightLog` to ensure `night-shift.log` ends with a newline.
+    *   Updated `verifyChain` to return `{ ok: false, brokenAt: <line number> }` instead of throwing when encountering a malformed line.
+2.  **`tests/log.test.ts`**:
+    *   Added a test case for continuing the chain after reopening.
+    *   Added a test case for repairing a half-written last line.
+    *   Added a test case for `verifyChain` returning `ok: false` on a malformed middle line.
+
+All tests passed (`npm test`) and the project type-checks (`npx tsc -p . --noEmit`).
+tirion: completed in 27s · 9 tool calls · 2 files · gemini-3.1-flash-lite · 143,922 input and 2,621 output tokens · $0.00 · session sess_9a2aebe7cfee575d

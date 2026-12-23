@@ -1,0 +1,118 @@
+===== 2026-12-23T14:16:53.340Z laptop/qwen3-8b-16k:latest
+----- to Tirion
+src/report.ts is there already, from the task "a letter is only written where the night's records are". The reviewer names what to change:
+
+In `src/report.ts`: a letter is only written where the night's records are. Read lines 20 to 35 of the file, then call apply_patch once, with exactly this one operation, character by character:
+{"kind": "search_replace", "path": "src/report.ts", "search": "  const markdown = letter(n);", "replace": "  if (n.projects.length === 0 && n.events.some((e) => e.kind === \"RESULT\")) {\n    throw new Error(`${nightId} ran on another computer: its log is here, but not what its checks found. The letter from that morning is in ${path.join(runsDir, nightId)}.`);\n  }\n  const markdown = letter(n);"}
+Then stop.
+
+## Begin
+
+1: read_slice of the file you have to change, whole. 2: all corrections with apply_patch, in one answer. Then stop and run nothing: the build script runs the types and the tests. Change only what is named here; everything else in the file stays as it is. Never change a test.
+----- from Tirion
+tirion: session sess_7bdb952a8ffbe52a
+tool: read_slice · src/report.ts
+tool: apply_patch · src/report.ts
+tool: apply_patch · src/report.ts · failed: expected_sha256 does not match current file
+tool: read_slice · src/report.ts
+tirion: incomplete after 29s · 3 tool calls · 1 failed · 1 file · qwen3-8b-16k:latest · 20,875 input and 319 output tokens · $0.00 · session sess_7bdb952a8ffbe52a
+warning: stopped at the model-request limit for one turn before the work was finished. Tirion used all 3 model requests available for this turn · continue it in the session with `tirion --resume sess_7bdb952a8ffbe52a`
+
+===== 2026-12-23T14:17:41.562Z laptop/qwen3-8b-16k:latest
+----- to Tirion
+A stranger who clones this repository finds the log of our night in `runs/`, but not what its checks found: those records stay in the work folder of the computer that ran the night. `report --night night-20261223-0204` wrote a letter with "0 first days at work, in 0 projects" there, over the real one.
+
+In `src/report.ts`, `buildMorningReport`: when `readNight` finds no project, but the night's log has `RESULT` events, the night ran on another computer. Then nothing is written, and it throws an `Error` that says so in one sentence and names the folder with the letter from that morning (the command line prints the message of an error and nothing else).
+
+A night that had not one check (no internet all night, for example) has no `RESULT` in its log and gets its letter as before.
+
+Tests: `node --import tsx --test tests/report-page.test.ts tests/report.test.ts`
+
+The files of this task are there already: src/report.ts.
+
+What is wrong now:
+
+`node --import tsx --test tests/report-page.test.ts tests/report.test.ts` fails:
+failing tests:
+test at tests/report-page.test.ts:1:4724
+✖ a night that ran on another computer: its log is here, what its checks found is not, and the letter from that morning stays (6.875634ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+## Files you need
+
+### src/report.ts (only what it exports)
+```
+export interface MorningReportInput {
+  nightId: string;
+  runsDir: string;
+  workDir: string;
+}
+export interface MorningReportOutput {
+  markdown: string;
+  html: string;
+  numbers?: any;
+}
+export function buildMorningReport({ … }
+```
+
+### tests/report-page.test.ts
+```
+// The morning letter as one self-contained web page.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { readNight } from "../src/report/night.js";
+import { page } from "../src/report/page.js";
+import { buildMorningReport } from "../src/report.js";
+import { busyNight, nightOnDisk } from "./helpers/night.js";
+
+const html = page(readNight(busyNight().input));
+
+test("the page answers the question first, then shows every project on every version", () => {
+  assert.match(html, /^<!DOCTYPE html>\n<html lang="en">/);
+  assert.match(html, /<title>Morning letter, Wed 23 Dec<\/title>/);
+  assert.match(html, /<h1>Good morning,<\/h1>/);
+  assert.match(html, /<li class="works"><b>2<\/b> yes<\/li>/);
+  assert.match(html, /<li class="fixed"><b>2<\/b> fixed tonight, for you to review<\/li>/);
+  assert.match(html, /<li class="needs"><b>1<\/b> need you<\/li>/);
+  assert.match(html, /<li class="waiting"><b>1<\/b> waiting for Tirion<\/li>/);
+  const row = (repo: string) => new RegExp(`<tr><th scope="row">${repo}</th>(.*?)</tr>`).exec(html)![1];
+  assert.equal(row("job-finder"), '<td><span class="works">works</span></td>'.repeat(3));
+  assert.equal(row("beacon"), '<td><span class="works">works</span
+[… 4848 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_9db20a67a6addc0c
+tool: read_slice · ~/nh-build-a/src/report.ts
+tool: apply_patch · ~/nh-build-a/src/report.ts
+tool: apply_patch · ~/nh-build-a/src/report.ts
+tool: apply_patch · ~/nh-build-a/src/report.ts
+tool: apply_patch · ~/nh-build-a/src/report.ts
+tool: apply_patch · ~/nh-build-a/src/report.ts
+tool: apply_patch · ~/nh-build-a/src/report.ts
+tool: apply_patch · ~/nh-build-a/src/report.ts
+tirion: incomplete after 42s · 8 tool calls · 2 files · qwen3-8b-16k:latest · 88,648 input and 894 output tokens · $0.00 · session sess_9db20a67a6addc0c
+warning: stopped at the model-request limit for one turn before the work was finished. Tirion used all 8 model requests available for this turn · continue it in the session with `tirion --resume sess_9db20a67a6addc0c`
+
+===== 2026-12-23T14:18:13.997Z laptop/qwen3-8b-16k:latest
+----- to Tirion
+src/report.ts is there already, from the task "a letter is only written where the night's records are". The reviewer names what to change:
+
+In `src/report.ts`: the message is good, the condition is not: `Night` has no `log`; it has `projects` and `events`. Read lines 28 to 34 of the file, then call apply_patch once, with exactly this one operation, character by character:
+{"kind": "search_replace", "path": "src/report.ts", "search": "  if (n.log.result === undefined) {", "replace": "  if (n.projects.length === 0 && n.events.some((e) => e.kind === \"RESULT\")) {"}
+Then stop.
+
+## Begin
+
+1: read_slice of the file you have to change, whole. 2: all corrections with apply_patch, in one answer. Then stop and run nothing: the build script runs the types and the tests. Change only what is named here; everything else in the file stays as it is. Never change a test.
+----- from Tirion
+tirion: session sess_c2632b676fb0abc4
+tool: read_slice · src/report.ts
+tool: apply_patch · src/report.ts
+The code in `src/report.ts` has been updated to check for `n.projects.length === 0` and `n.events.some((e) => e.kind === "RESULT")` instead of checking `n.log.result === undefined`. The build script will now run the types and tests to verify the changes. If any tests fail, you will be notified, and you can address the issues accordingly.
+tirion: completed in 11s · 2 tool calls · 1 file · qwen3-8b-16k:latest · 21,162 input and 240 output tokens · $0.00 · session sess_c2632b676fb0abc4

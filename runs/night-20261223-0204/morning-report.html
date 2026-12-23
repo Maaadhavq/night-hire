@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Night Hire morning report</title>
+<style>
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.5; color: #111; background: #f9f9f9; margin: 0; padding: 20px; }
+.container { max-width: 640px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+.header { font-size: 0.9rem; color: #555; margin-bottom: 16px; border-bottom: 1px solid #eee; padding-bottom: 12px; }
+.summary { font-size: 1.1rem; font-weight: bold; margin: 16px 0; color: #222; }
+h2 { font-size: 1rem; color: #444; margin: 20px 0 8px; }
+ul, ol { padding-left: 20px; margin: 0 0 16px 0; }
+li { margin-bottom: 6px; font-size: 0.95rem; }
+.numbers { font-size: 0.85rem; color: #666; margin-top: 24px; border-top: 1px solid #eee; padding-top: 12px; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header">Night Hire · Wed 23 Dec · worked 02:04 to 08:34 IST (6 h 30 min); 3 planned kills, 3 restarts, 2 checks resumed</div>
+<p>Last night a new hire tried to set up 15 of your repos using only their READMEs, each time in a brand-new container.</p>
+<div class="summary">Can a stranger run it today?   7 yes · 4 fixed tonight · 4 need you</div>
+<h2>Needs you (4)</h2>
+<ol>
+<li><strong>code-Tracker</strong>: The project has no README, so a newcomer has to guess how to run it (Node 22); Tirion hasn&#039;t had its turn: the free model quota was used up at the time.</li>
+<li><strong>got-quiz-app</strong>: The README never says how to install or run the project (Node 22); Tirion hasn&#039;t had its turn: the free model quota was used up at the time.</li>
+<li><strong>mandate-retry-sequencer</strong>: Setup needs the system library `libgomp.so.1`, which a clean machine doesn&#039;t have (Python 3.12, Python 3.13, Python 3.14); Tirion hasn&#039;t had its turn: the free model quota was used up at the time.</li>
+<li><strong>PAD-peripheral-artery-disease-detection</strong>: Setup needs the system library `libgomp.so.1`, which a clean machine doesn&#039;t have (Python 3.12, Python 3.13, Python 3.14); Tirion hasn&#039;t had its turn: the free model quota was used up at the time.</li>
+</ol>
+<h2>Fixed tonight (4); none merged, they wait for you</h2>
+<ul>
+<li><strong>beacon</strong>: Night Hire: raise pydantic from 2.10.4 to 2.12.0, change pandas to `pandas&gt;=2.0.0,&lt;3.0.0`, change numpy to `numpy&gt;=2.1.0 on Python 3.12, Python 3.13, Python 3.14: https://github.com/Maaadhavq/beacon/pull/1 (SonarQube gate passed)</li>
+<li><strong>employee-management-api</strong>: Night Hire: raise pydantic from 2.10.4 to 2.12.0, raise pydantic from 2.10.4 to 2.12.0, add psycopg[binary]&gt;=3.0.0 on Python 3.12, Python 3.13, Python 3.14: https://github.com/Maaadhavq/employee-management-api/pull/1 (SonarQube gate passed)</li>
+<li><strong>inventory-management-api</strong>: Night Hire: raise psycopg2-binary from 2.9.10 to 2.9.11, raise pydantic from 2.10.4 to 2.12.0 on Python 3.14: https://github.com/Maaadhavq/inventory-management-api/pull/1 (SonarQube gate passed)</li>
+<li><strong>sensor-data-pipeline</strong>: Night Hire: raise pydantic from 2.10.4 to 2.12.0, add pydantic-core==2.41.1, add psycopg[binary] on Python 3.12, Python 3.13, Python 3.14: https://github.com/Maaadhavq/sensor-data-pipeline/pull/1 (SonarQube gate passed)</li>
+</ul>
+<h2>Works for a stranger (7)</h2>
+<ul>
+<li>csv-to-json-converter (Python 3.12, Python 3.13, Python 3.14)</li>
+<li>job-finder (Python 3.12, Python 3.13, Python 3.14)</li>
+<li>linguistic-alpha (Python 3.12, Python 3.13, Python 3.14)</li>
+<li>onlabel (Python 3.12, Python 3.13, Python 3.14)</li>
+<li>sales-etl-pipeline (Python 3.12, Python 3.13, Python 3.14)</li>
+<li>sensor-dashboard (Node 22)</li>
+<li>student-management-cli (Python 3.12, Python 3.13, Python 3.14)</li>
+</ul>
+<h2>What went wrong</h2>
+<ul>
+<li>04:05 planned kill -9 #1 at 04:05:24 IST (process group 28802; last step before the kill: plan: 3 steps)</li>
+<li>04:05 employee-management-api: continued night-20261223-0204-employee-management-api-3.14-c9 after &quot;plan&quot;; skipped 3 finished step(s): clone, read, plan</li>
+<li>05:58 planned kill -9 #2 at 05:58:19 IST (process group 101458; last step before the kill: round 20 done (0 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 05:57 IST)</li>
+<li>06:09 planned kill -9 #3 at 06:09:55 IST (process group 152357; last step before the kill: plan: 3 steps)</li>
+<li>06:10 inventory-management-api: continued night-20261223-0204-inventory-management-api-3.14-c22 after &quot;plan&quot;; skipped 3 finished step(s): clone, read, plan</li>
+<li>08:06 employee-management-api: The check itself failed: &quot;git clone failed: Cloning into &#039;/home/madhav/.night-hire/clones/night-20261223-0204-employee-management-api-3.14-c36&#039;...\nfatal: unable to access &#039;https://github.com/Maaadhavq/employee-management-api</li>
+<li>08:10 employee-management-api: The check itself failed: &quot;git clone failed: Cloning into &#039;/home/madhav/.night-hire/clones/night-20261223-0204-employee-management-api-3.14-c37&#039;...\nfatal: unable to access &#039;https://github.com/Maaadhavq/employee-management-api</li>
+<li>08:11 inventory-management-api: The check itself failed: &quot;git clone failed: Cloning into &#039;/home/madhav/.night-hire/clones/night-20261223-0204-inventory-management-api-3.14-c37&#039;...\nfatal: unable to access &#039;https://github.com/Maaadhavq/inventory-management-a</li>
+<li>08:12 employee-management-api: The check itself failed: &quot;git clone failed: Cloning into &#039;/home/madhav/.night-hire/clones/night-20261223-0204-employee-management-api-3.14-c38&#039;...\nfatal: unable to access &#039;https://github.com/Maaadhavq/employee-management-api</li>
+<li>08:13 inventory-management-api: The check itself failed: &quot;git clone failed: Cloning into &#039;/home/madhav/.night-hire/clones/night-20261223-0204-inventory-management-api-3.14-c38&#039;...\nfatal: unable to access &#039;https://github.com/Maaadhavq/inventory-management-a</li>
+<li>08:13 sensor-data-pipeline: The check itself failed: &quot;git clone failed: Cloning into &#039;/home/madhav/.night-hire/clones/night-20261223-0204-sensor-data-pipeline-3.14-c38&#039;...\nfatal: unable to access &#039;https://github.com/Maaadhavq/sensor-data-pipeline/&#039;: Fa</li>
+<li>08:17 employee-management-api: The check itself failed: &quot;git clone failed: Cloning into &#039;/home/madhav/.night-hire/clones/night-20261223-0204-employee-management-api-3.14-c39&#039;...\nfatal: unable to access &#039;https://github.com/Maaadhavq/employee-management-api</li>
+<li>08:17 inventory-management-api: The check itself failed: &quot;git clone failed: Cloning into &#039;/home/madhav/.night-hire/clones/night-20261223-0204-inventory-management-api-3.14-c39&#039;...\nfatal: unable to access &#039;https://github.com/Maaadhavq/inventory-management-a</li>
+<li>08:18 sensor-data-pipeline: The check itself failed: &quot;git clone failed: Cloning into &#039;/home/madhav/.night-hire/clones/night-20261223-0204-sensor-data-pipeline-3.14-c39&#039;...\nfatal: unable to access &#039;https://github.com/Maaadhavq/sensor-data-pipeline/&#039;: Fa</li>
+<li>08:18 beacon: The check itself failed: &quot;git clone failed: Cloning into &#039;/home/madhav/.night-hire/clones/night-20261223-0204-beacon-3.14-c39&#039;...\nfatal: unable to access &#039;https://github.com/Maaadhavq/beacon/&#039;: Failed to connect to github.co</li>
+<li>08:25 employee-management-api: The check itself failed: &quot;git clone failed: Cloning into &#039;/home/madhav/.night-hire/clones/night-20261223-0204-employee-management-api-3.14-c40&#039;...\nfatal: unable to access &#039;https://github.com/Maaadhavq/employee-management-api</li>
+<li>08:25 inventory-management-api: The check itself failed: &quot;git clone failed: Cloning into &#039;/home/madhav/.night-hire/clones/night-20261223-0204-inventory-management-api-3.14-c40&#039;...\nfatal: unable to access &#039;https://github.com/Maaadhavq/inventory-management-a</li>
+<li>08:26 sensor-data-pipeline: The check itself failed: &quot;git clone failed: Cloning into &#039;/home/madhav/.night-hire/clones/night-20261223-0204-sensor-data-pipeline-3.14-c40&#039;...\nfatal: unable to access &#039;https://github.com/Maaadhavq/sensor-data-pipeline/&#039;: Fa</li>
+<li>08:26 beacon: The check itself failed: &quot;git clone failed: Cloning into &#039;/home/madhav/.night-hire/clones/night-20261223-0204-beacon-3.14-c40&#039;...\nfatal: unable to access &#039;https://github.com/Maaadhavq/beacon/&#039;: Failed to connect to github.co</li>
+<li>08:26 sales-etl-pipeline: The check itself failed: &quot;git clone failed: Cloning into &#039;/home/madhav/.night-hire/clones/night-20261223-0204-sales-etl-pipeline-3.14-c40&#039;...\nfatal: unable to access &#039;https://github.com/Maaadhavq/sales-etl-pipeline/&#039;: Failed</li>
+<li>and 16 more in the night log</li>
+</ul>
+<div class="numbers">Numbers: 117 setup attempts · slowest: sensor-data-pipeline, 2 min · Tirion sessions: 12 · Mentor model answers: 0 · pull requests: 4 · cost: $0 (free tiers)</div>
+</div>
+</body>
+</html>

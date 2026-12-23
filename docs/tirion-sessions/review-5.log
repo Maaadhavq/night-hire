@@ -1,0 +1,73 @@
+===== 2026-12-23T09:22:05.750Z gemini-3.5-flash-lite
+----- to Tirion
+A review of the letter's paragraph "What went wrong", `wentWrong` in `src/report/story.ts`, found three mistakes. The letter promises to be honest, so its numbers have to be the real ones. The test shows them now.
+
+1. The kills line. How often the crew came back is `night.restarts`, not the number of kills. How much work went on is `night.resumed.length`. It is one of these three:
+   - "The crew was killed on purpose 2 times (`kill -9` at 03:22 and 04:50). It came back 1 time and went on with 1 unfinished piece of work at the step that was cut off."
+   - nothing was resumed: "… It came back 1 time."
+   - `restarts` is 0: "… It did not come back."
+2. The line about Tirion's other tries: a change goes back for three reasons (a new hire hit something, the guard refused it, SonarQube found something). So it says: "Tirion was not right the first time: 3 changes went back to it with what was still wrong."
+3. The clock in Indian time is worked out again in six places. Use `clock(ms)` from `./words.js` everywhere: `clock(Date.parse(event.ts))`. Take out the code this replaces, and `resumedSteps`, `unfinishedCount`, `pieces` and `pieceWord` too.
+
+Everything else in this file is right. Begin with the import, then go through `wentWrong` from top to bottom.
+
+Tests: `node --import tsx --test tests/report-letter.test.ts tests/report-page.test.ts`
+
+Files you write: src/report/story.ts
+
+How to work: change only what the task names, with small edits (apply_patch). Then run the types and the tests of this task, and correct what fails. Don't run the other tests: the build script does that after you. The rules for this repository are in AGENTS.md. The files you need are below, so don't search for them; read others only when something is missing.
+
+## Files you need
+
+### src/report/story.ts
+```
+// Produces story items, metrics, and summaries of the night for the morning letter.
+import { versionName, versionList, sentence, listed, plural } from "./words.js";
+import type { Night, Project, Check, FixRecord } from "./night.js";
+import { unreachable } from "./diary.js";
+
+export function count(night: Night, state: "works" | "fixed" | "waiting" | "needs you"): Project[] {
+  return (night.projects ?? []).filter((p) => p.state === state);
+}
+
+export function answer(night: Night): string {
+  const works = count(night, "works").length;
+  const fixed = count(night, "fixed").length;
+  const needsYou = count(night, "needs you").length;
+  const waiting = count(night, "waiting").length;
+
+  let parts = [`${works} yes`, `${fixed} fixed tonight`, `${needsYou} need you`];
+  let base = parts.join(" · ");
+  if (waiting > 0) {
+    base += ` · ${waiting} waiting for Tirion`;
+  }
+  return base;
+}
+
+export function opening(night: Night): string {
+  const totalDays = night.firstDays ?? 0;
+  const repoCount = (night.projects ?? []).length;
+  const repoWord = repoCount === 1 ? "project" : "projects";
+  const dayStr = totalDays === 1 ? "1 first day" : `${totalDays} first days`;
+  return `last night 
+[… 31769 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_76916825dfb85699
+tool: apply_patch · src/report/story.ts
+tool: apply_patch · src/report/story.ts · failed: expected_sha256 not provided and no read_slice snapshot found; the lines around the match are under current_text, and an edit within them needs no read
+tool: read_slice · src/report/story.ts
+tool: apply_patch · src/report/story.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/report-letter.test.ts tests/report-page.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/report-letter.test.ts tests/report-page.test.ts · failed: exit 1
+tool: read_slice · src/report/story.ts
+tool: apply_patch · src/report/story.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/report-letter.test.ts tests/report-page.test.ts
+tirion: provider retry 1 · rate limited · retrying in 58s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+I have successfully updated `src/report/story.ts` to implement the requested changes in `wentWrong`:
+
+1. **Kills and Restarts line**: Used `night.restarts` for how often the crew came back, `night.resumed.length` for work count, and handled all three cases correctly (`restarts` > 0 with/without resume, and `restarts` = 0).
+2. **Tirion's other tries line**: Updated the text to state: `"Tirion was not right the first time: N changes went back to it with what was still wrong."`
+3. **Indian time clocks**: Replaced manual UTC date offset calculations across six places with `clock(ms)` from `./words.js` and removed obsolete variables (`resumedSteps`, `unfinishedCount`, `pieces`, `pieceWord`).
+
+All TypeScript checks (`npx tsc -p . --noEmit`) and letter/page tests (`node --import tsx --test tests/report-letter.test.ts tests/report-page.test.ts`) pass cleanly.
+tirion: completed in 2m 21s · 7 tool calls · 1 file · gemini-3.5-flash-lite · 320,608 input and 19,976 output tokens · $0.11 · session sess_76916825dfb85699

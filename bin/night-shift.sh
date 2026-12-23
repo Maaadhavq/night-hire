@@ -87,7 +87,7 @@ housekeeping() {
 
 # Chaos: planned kill -9s of the whole shift process group, each while the crew is mid-work.
 chaos() {
-  local edge night times t k=0 pgid age waited
+  local edge night times t k=0 pgid age waited last_kill=0
   edge=$(( ${NH_CHAOS_EDGE_MIN:-40} * 60 ))
   times=$(python3 -c "import random,sys; s,e,n=int(sys.argv[1]),int(sys.argv[2]),int(sys.argv[3]); print(' '.join(str(x) for x in sorted(random.randint(s,e) for _ in range(n))) if e>s else '')" "$((START + edge))" "$((ENDS_AT - edge))" "$CHAOS")
   for _ in $(seq 1 60); do night="$(night_id)"; [[ -n "$night" ]] && [[ -d "$RUNS/$night" ]] && break; sleep 5; done
@@ -95,20 +95,22 @@ chaos() {
   say "chaos plan armed: $(for t in $times; do TZ=Asia/Kolkata date -d "@$t" '+%T'; done | tr '\n' ' ')"
   for t in $times; do
     k=$((k + 1))
-    while [[ "$(date +%s)" -lt "$t" ]]; do sleep 5; done
+    while [[ "$(date +%s)" -lt "$t" || "$(date +%s)" -lt $((last_kill + 600)) ]]; do sleep 5; done   # 10 min apart at least
     waited=0
-    # Wait (up to 10 min) until a check is in its container step (the night log's last line is a fresh "3/5 plan"),
-    # so the kill cuts off real work and the restart has to resume it.
-    while [[ $waited -lt 600 ]]; do
+    # Wait until a check has been in its container step for a few seconds (the night log's last line is its "3/5 plan"),
+    # so the kill cuts off real work and the restart has to resume it. After round 1 the crew can be idle for a while
+    # between re-checks, so this waits up to an hour, but never into the last 20 minutes.
+    while [[ $waited -lt 3600 && "$(date +%s)" -lt $((ENDS_AT - 1200)) ]]; do
       night="$(night_id)"
       last="$(tail -n 1 "$RUNS/$night/night-shift.log" 2>/dev/null)"
       age=$(( $(date +%s) - $(stat -c %Y "$RUNS/$night/night-shift.log" 2>/dev/null || echo 0) ))
-      [[ "$age" -lt 120 && "$last" == *"  STEP  "*" 3/5 "* ]] && break
-      sleep 2; waited=$((waited + 2))
+      [[ "$age" -ge 4 && "$age" -lt 600 && "$last" == *"  STEP  "*" 3/5 "* ]] && break
+      sleep 1; waited=$((waited + 1))
     done
     pgid="$(cat "$NH/shift.pid" 2>/dev/null)"
     if [[ -n "$pgid" ]] && kill -0 "$pgid" 2>/dev/null; then
       kill -9 -- "-$pgid" 2>/dev/null
+      last_kill=$(date +%s)
       say "CHAOS: planned kill -9 #$k of process group $pgid"
       note CHAOS "planned kill -9 #$k at $(TZ=Asia/Kolkata date '+%T IST') (process group $pgid; last step before the kill: ${last##*  })"
     fi

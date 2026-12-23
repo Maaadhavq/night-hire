@@ -1,0 +1,392 @@
+===== 2026-12-23T09:28:17.540Z gemini-4-hydrogen
+----- to Tirion
+Build `src/fix/flow.ts`: a fix as one Omega workflow with loops. Then replace `src/fixer.ts` with a short file that uses it. After this task a crew killed at any moment of a fix goes on where it stopped,
+and no finished work is done twice.
+Read `src/runner.ts` and `src/workflow.ts` (the same pattern for a check), every file in `src/fix/`, `tests/fix-flow.test.ts`, and how `src/cli.ts` and the tests use `src/fixer.ts`.
+
+## The workflow
+
+```
+input -> branch -> tirion -> guard -> new_hires -> pull_request -> sonarqube -> out
+                     ^         |          |                            |
+                     +---------+----------+----------- "retry" --------+
+```
+
+| Step (also the tool's name) | Role | Function |
+| --- | --- | --- |
+| `branch` | Shift Lead | `takeBranch` |
+| `tirion` | Fixer | `tirionTurn` |
+| `guard` | Gatekeeper | `guardFix` |
+| `new_hires` | New Hires | `newHires` |
+| `pull_request` | Gatekeeper | `openPullRequest` |
+| `sonarqube` | Gatekeeper | `readSonarQube` |
+
+Omega, from `@future-agi/omega-core`:
+
+- `defineWorkflow({ id, name, outputNodeId: "out", steps, edges })` returns `{ workflow }`. Steps: `inputStep()`, `toolStep(id, toolName, { arguments: { fp: "{{input.fp}}" } })`, `outputStep("out", { input: { fp: "{{input.fp}}" } })`.
+- `workflowEdge(from, to, { id, kind: "branch", condition: { path: "output.content.next", equals: "go" } })`: taken when the tool's answer has `next: "go"`. Every step has two of them: `go` to the next step (the last
+  one to `out`) and `stop` to `out`. Two edges between the same steps need different `id`s. `workflowEdge("input", "branch")` has no condition.
+- `workflowLoopEdge(from, "tirion", { until: { path: "output.content.again", equals: "no" }, maxPasses })`: taken as long as the answer does not have `again: "no"`. `guard` and `new_hires` loop with 6 passes,
+  `sonarqube` with 4. The crew's own limits are lower; these are a safety net.
+- `tool({ name, description, inputSchema, annotations: { idempotent: true }, execute })`, as in `src/tools.ts`. The input is `{ fp: string }`. Without `idempotent`, Omega does not run a step again that a kill cut off.
+
+Each tool opens the job (`openJob(fp, ops, event)`), calls its function and returns `{ next, again: next === "retry" ? "yes" : "no" }`. When the function throws anything but a `Pause`, log `ERROR`,
+`fix <fp>, step <name>: <message, at most 300 characters>`, and throw it again: the run ends, and its checkpoint stays at this step. A table of the six steps (name, description, function) keeps this short.
+
+## `src/fix/flow.ts` exports
+
+- `fixWorkflow()`: the workflow.
+- `unfinished(fp)`: the checkpoint in `<jobDir>/checkpoint.json` when `out` is not among its `completedNodeIds`, else null. `forgetFlow(fp)`: deletes that file.
+- `goesOn(fp, nightId, ops): boolean`: a fix goes on when its saved state is from this night, it is unfinished, and the project has not moved on: `git ls-remote https://github.com/<owner>/<repo> HEAD` gives the commit in
+  `
+[… 33698 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_2141f6cc5137dd78
+
+(stopped: no answer)
+
+===== 2026-12-23T09:37:00.994Z gemini-robotics-er-2-preview
+----- to Tirion
+Build `src/fix/flow.ts`: a fix as one Omega workflow with loops. Then replace `src/fixer.ts` with a short file that uses it. After this task a crew killed at any moment of a fix goes on where it stopped,
+and no finished work is done twice.
+Read `src/runner.ts` and `src/workflow.ts` (the same pattern for a check), every file in `src/fix/`, `tests/fix-flow.test.ts`, and how `src/cli.ts` and the tests use `src/fixer.ts`.
+
+## The workflow
+
+```
+input -> branch -> tirion -> guard -> new_hires -> pull_request -> sonarqube -> out
+                     ^         |          |                            |
+                     +---------+----------+----------- "retry" --------+
+```
+
+| Step (also the tool's name) | Role | Function |
+| --- | --- | --- |
+| `branch` | Shift Lead | `takeBranch` |
+| `tirion` | Fixer | `tirionTurn` |
+| `guard` | Gatekeeper | `guardFix` |
+| `new_hires` | New Hires | `newHires` |
+| `pull_request` | Gatekeeper | `openPullRequest` |
+| `sonarqube` | Gatekeeper | `readSonarQube` |
+
+Omega, from `@future-agi/omega-core`:
+
+- `defineWorkflow({ id, name, outputNodeId: "out", steps, edges })` returns `{ workflow }`. Steps: `inputStep()`, `toolStep(id, toolName, { arguments: { fp: "{{input.fp}}" } })`, `outputStep("out", { input: { fp: "{{input.fp}}" } })`.
+- `workflowEdge(from, to, { id, kind: "branch", condition: { path: "output.content.next", equals: "go" } })`: taken when the tool's answer has `next: "go"`. Every step has two of them: `go` to the next step (the last
+  one to `out`) and `stop` to `out`. Two edges between the same steps need different `id`s. `workflowEdge("input", "branch")` has no condition.
+- `workflowLoopEdge(from, "tirion", { until: { path: "output.content.again", equals: "no" }, maxPasses })`: taken as long as the answer does not have `again: "no"`. `guard` and `new_hires` loop with 6 passes,
+  `sonarqube` with 4. The crew's own limits are lower; these are a safety net.
+- `tool({ name, description, inputSchema, annotations: { idempotent: true }, execute })`, as in `src/tools.ts`. The input is `{ fp: string }`. Without `idempotent`, Omega does not run a step again that a kill cut off.
+
+Each tool opens the job (`openJob(fp, ops, event)`), calls its function and returns `{ next, again: next === "retry" ? "yes" : "no" }`. When the function throws anything but a `Pause`, log `ERROR`,
+`fix <fp>, step <name>: <message, at most 300 characters>`, and throw it again: the run ends, and its checkpoint stays at this step. A table of the six steps (name, description, function) keeps this short.
+
+## `src/fix/flow.ts` exports
+
+- `fixWorkflow()`: the workflow.
+- `unfinished(fp)`: the checkpoint in `<jobDir>/checkpoint.json` when `out` is not among its `completedNodeIds`, else null. `forgetFlow(fp)`: deletes that file.
+- `goesOn(fp, nightId, ops): boolean`: a fix goes on when its saved state is from this night, it is unfinished, and the project has not moved on: `git ls-remote https://github.com/<owner>/<repo> HEAD` gives the commit in
+  `
+[… 43447 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_09158d21c96a49b6
+tool: read_slice
+tool: read_slice
+tool: apply_patch · src/fix/flow.ts
+tool: shell · npx tsc -p . --noEmit; node --import tsx --test tests/fix-flow.test.ts
+tool: shell · node --import tsx --test tests/fix-flow.test.ts tests/fixer-loop.test.ts tests/fixer.test.ts
+tool: shell · node --import tsx --test tests/fix-flow.test.ts tests/fixer-loop.test.ts tests/fixer.test.ts · failed: exit 1
+tool: read_tool_output
+tool: read_slice
+tool: read_slice
+tool: read_slice · src/fix/flow.ts
+tirion: failed after 3m 11s · 9 tool calls · 1 failed · 5 files · gemini-robotics-er-2-preview · 316,223 input and 10,066 output tokens · session sess_09158d21c96a49b6
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-robotics-er-2-preview, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 22h22m59.221105187s. · wait for Google's daily reset or ask Google for more quota
+  next: wait for Google's daily reset or ask Google for more quota, then continue it in the session with `tirion --resume sess_09158d21c96a49b6`, or now on another provider's model with `tirion --resume sess_09158d21c96a49b6 --build-provider-profile <profile> --build-base-model <id>`
+
+===== 2026-12-23T09:37:03.110Z gemini-3.5-flash-lite
+----- to Tirion
+Build `src/fix/flow.ts`: a fix as one Omega workflow with loops. Then replace `src/fixer.ts` with a short file that uses it. After this task a crew killed at any moment of a fix goes on where it stopped,
+and no finished work is done twice.
+Read `src/runner.ts` and `src/workflow.ts` (the same pattern for a check), every file in `src/fix/`, `tests/fix-flow.test.ts`, and how `src/cli.ts` and the tests use `src/fixer.ts`.
+
+## The workflow
+
+```
+input -> branch -> tirion -> guard -> new_hires -> pull_request -> sonarqube -> out
+                     ^         |          |                            |
+                     +---------+----------+----------- "retry" --------+
+```
+
+| Step (also the tool's name) | Role | Function |
+| --- | --- | --- |
+| `branch` | Shift Lead | `takeBranch` |
+| `tirion` | Fixer | `tirionTurn` |
+| `guard` | Gatekeeper | `guardFix` |
+| `new_hires` | New Hires | `newHires` |
+| `pull_request` | Gatekeeper | `openPullRequest` |
+| `sonarqube` | Gatekeeper | `readSonarQube` |
+
+Omega, from `@future-agi/omega-core`:
+
+- `defineWorkflow({ id, name, outputNodeId: "out", steps, edges })` returns `{ workflow }`. Steps: `inputStep()`, `toolStep(id, toolName, { arguments: { fp: "{{input.fp}}" } })`, `outputStep("out", { input: { fp: "{{input.fp}}" } })`.
+- `workflowEdge(from, to, { id, kind: "branch", condition: { path: "output.content.next", equals: "go" } })`: taken when the tool's answer has `next: "go"`. Every step has two of them: `go` to the next step (the last
+  one to `out`) and `stop` to `out`. Two edges between the same steps need different `id`s. `workflowEdge("input", "branch")` has no condition.
+- `workflowLoopEdge(from, "tirion", { until: { path: "output.content.again", equals: "no" }, maxPasses })`: taken as long as the answer does not have `again: "no"`. `guard` and `new_hires` loop with 6 passes,
+  `sonarqube` with 4. The crew's own limits are lower; these are a safety net.
+- `tool({ name, description, inputSchema, annotations: { idempotent: true }, execute })`, as in `src/tools.ts`. The input is `{ fp: string }`. Without `idempotent`, Omega does not run a step again that a kill cut off.
+
+Each tool opens the job (`openJob(fp, ops, event)`), calls its function and returns `{ next, again: next === "retry" ? "yes" : "no" }`. When the function throws anything but a `Pause`, log `ERROR`,
+`fix <fp>, step <name>: <message, at most 300 characters>`, and throw it again: the run ends, and its checkpoint stays at this step. A table of the six steps (name, description, function) keeps this short.
+
+## `src/fix/flow.ts` exports
+
+- `fixWorkflow()`: the workflow.
+- `unfinished(fp)`: the checkpoint in `<jobDir>/checkpoint.json` when `out` is not among its `completedNodeIds`, else null. `forgetFlow(fp)`: deletes that file.
+- `goesOn(fp, nightId, ops): boolean`: a fix goes on when its saved state is from this night, it is unfinished, and the project has not moved on: `git ls-remote https://github.com/<owner>/<repo> HEAD` gives the commit in
+  `
+[… 36458 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_5e47ece6943b2a8d
+tirion: failed after 1s · no tool calls · gemini-3.5-flash-lite · $0.00 · session sess_5e47ece6943b2a8d
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.5-flash-lite, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 22h22m57.044686758s. · wait for Google's daily reset or ask Google for more quota
+  next: wait for Google's daily reset or ask Google for more quota, then continue it in the session with `tirion --resume sess_5e47ece6943b2a8d`, or now on another provider's model with `tirion --resume sess_5e47ece6943b2a8d --build-provider-profile <profile> --build-base-model <id>`
+
+===== 2026-12-23T09:47:31.975Z gemma-4-26b-a4b-it
+----- to Tirion
+src/fix/flow.ts and src/fixer.ts are there already, from the task "fix flow, one Omega workflow with loops replaces the old fixer". The reviewer names what to change:
+
+Only one thing is wrong, in `src/fix/flow.ts`, function `goesOn`. A fix goes on only when it is unfinished. A fix that is through (its checkpoint has `out`) must not run again. Change the line `if (state.nightId !== nightId) return false;` to `if (state.nightId !== nightId || !unfinished(fp)) return false;`. Nothing else changes, and `src/fixer.ts` stays as it is.
+
+## Begin
+
+1: read_slice of the file you have to change, whole. 2: all corrections with apply_patch, in one answer. Then stop. Change only what is named here; everything else in the file stays as it is. Never change a test.
+----- from Tirion
+tirion: session sess_d1c2f0e8a90c770f
+tirion: failed after 1s · no tool calls · gemma-4-26b-a4b-it · $0.00 · session sess_d1c2f0e8a90c770f
+error: provider request failed: Google rejected request (INVALID_ARGUMENT): Thinking level is not supported for this model.
+  next: retry it in the session with `tirion --resume sess_d1c2f0e8a90c770f`
+
+===== 2026-12-23T09:52:45.066Z gemma-4-26b-a4b-it
+----- to Tirion
+src/fix/flow.ts and src/fixer.ts are there already, from the task "fix flow, one Omega workflow with loops replaces the old fixer". The reviewer names what to change:
+
+Only one thing is wrong, in `src/fix/flow.ts`, function `goesOn`. A fix goes on only when it is unfinished. A fix that is through (its checkpoint has `out`) must not run again. Change the line `if (state.nightId !== nightId) return false;` to `if (state.nightId !== nightId || !unfinished(fp)) return false;`. Nothing else changes, and `src/fixer.ts` stays as it is.
+
+## Begin
+
+1: read_slice of the file you have to change, whole. 2: all corrections with apply_patch, in one answer. Then stop. Change only what is named here; everything else in the file stays as it is. Never change a test.
+----- from Tirion
+tirion: session sess_11f3142115edc61d
+tirion: provider retry 1 · server error · retrying in 0s · This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+
+(stopped: no answer)
+
+===== 2026-12-23T09:54:01.697Z gemma-4-26b-a4b-it
+----- to Tirion
+src/fix/flow.ts and src/fixer.ts are there already, from the task "fix flow, one Omega workflow with loops replaces the old fixer". The reviewer names what to change:
+
+Only one thing is wrong, in `src/fix/flow.ts`, function `goesOn`. A fix goes on only when it is unfinished. A fix that is through (its checkpoint has `out`) must not run again. Change the line `if (state.nightId !== nightId) return false;` to `if (state.nightId !== nightId || !unfinished(fp)) return false;`. Nothing else changes, and `src/fixer.ts` stays as it is.
+
+## Begin
+
+1: read_slice of the file you have to change, whole. 2: all corrections with apply_patch, in one answer. Then stop. Change only what is named here; everything else in the file stays as it is. Never change a test.
+----- from Tirion
+tirion: session sess_46a0055ef3410941
+tirion: provider retry 1 · server error · retrying in 0s · This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: read_slice · src/fix/flow.ts
+tirion: provider retry 1 · rate limited · retrying in 1s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tirion: failed after 1m 08s · 1 tool call · 1 file · gemma-4-26b-a4b-it · 7,394 input and 104 output tokens · $0.00 · session sess_46a0055ef3410941
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 16000, model: gemma-4-26b, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 58.779952783s.; the exhausted quota counts input tokens, with a stated limit of 16000. Every request carries tool schemas, instructions, and any AGENTS.md ahead of your prompt — Tirion budgets 12000 tokens for that framing alone — so if one request exceeds the limit, waiting cannot clear it and a model with a larger token quota is the fix
+  next: wait 59s, then retry it in the session with `tirion --resume sess_46a0055ef3410941`
+
+===== 2026-12-23T09:56:00.480Z gemma-4-26b-a4b-it
+----- to Tirion
+The limit has passed. Go on with the step the first message names.
+----- from Tirion
+tirion: session sess_46a0055ef3410941
+tirion: provider retry 1 · server error · retrying in 0s · This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tirion: failed after 53s · no tool calls · gemma-4-26b-a4b-it · session sess_46a0055ef3410941
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 16000, model: gemma-4-26b, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 59.843767958s.; the exhausted quota counts input tokens, with a stated limit of 16000. Every request carries tool schemas, instructions, and any AGENTS.md ahead of your prompt — Tirion budgets 12000 tokens for that framing alone — so if one request exceeds the limit, waiting cannot clear it and a model with a larger token quota is the fix
+  next: wait 1m 00s, then retry it in the session with `tirion --resume sess_46a0055ef3410941`
+
+===== 2026-12-23T09:58:13.056Z ollama/qwen3-8b-16k:latest
+----- to Tirion
+src/fix/flow.ts and src/fixer.ts are there already, from the task "fix flow, one Omega workflow with loops replaces the old fixer". The reviewer names what to change:
+
+Only one thing is wrong, in `src/fix/flow.ts`, function `goesOn`. A fix goes on only when it is unfinished. A fix that is through (its checkpoint has `out`) must not run again. Change the line `if (state.nightId !== nightId) return false;` to `if (state.nightId !== nightId || !unfinished(fp)) return false;`. Nothing else changes, and `src/fixer.ts` stays as it is.
+
+## Begin
+
+1: read_slice of the file you have to change, whole. 2: all corrections with apply_patch, in one answer. Then stop. Change only what is named here; everything else in the file stays as it is. Never change a test.
+----- from Tirion
+tirion: session sess_639ebd795e7f8f61
+tirion: incomplete after 0s · no tool calls · session sess_639ebd795e7f8f61
+warning: the work stopped before it was finished. The window Ollama loaded this model with, 12,288 tokens, is smaller than the 22,665 tokens Tirion sends with room for a reply even with the conversation folded · raise `num_ctx` to 65536 or more in its Provider profile, in /config provider-profiles
+
+===== 2026-12-23T09:58:25.505Z ollama/qwen3-8b-16k:latest
+----- to Tirion
+Build `src/fix/flow.ts`: a fix as one Omega workflow with loops. Then replace `src/fixer.ts` with a short file that uses it. After this task a crew killed at any moment of a fix goes on where it stopped,
+and no finished work is done twice.
+Read `src/runner.ts` and `src/workflow.ts` (the same pattern for a check), every file in `src/fix/`, `tests/fix-flow.test.ts`, and how `src/cli.ts` and the tests use `src/fixer.ts`.
+
+## The workflow
+
+```
+input -> branch -> tirion -> guard -> new_hires -> pull_request -> sonarqube -> out
+                     ^         |          |                            |
+                     +---------+----------+----------- "retry" --------+
+```
+
+| Step (also the tool's name) | Role | Function |
+| --- | --- | --- |
+| `branch` | Shift Lead | `takeBranch` |
+| `tirion` | Fixer | `tirionTurn` |
+| `guard` | Gatekeeper | `guardFix` |
+| `new_hires` | New Hires | `newHires` |
+| `pull_request` | Gatekeeper | `openPullRequest` |
+| `sonarqube` | Gatekeeper | `readSonarQube` |
+
+Omega, from `@future-agi/omega-core`:
+
+- `defineWorkflow({ id, name, outputNodeId: "out", steps, edges })` returns `{ workflow }`. Steps: `inputStep()`, `toolStep(id, toolName, { arguments: { fp: "{{input.fp}}" } })`, `outputStep("out", { input: { fp: "{{input.fp}}" } })`.
+- `workflowEdge(from, to, { id, kind: "branch", condition: { path: "output.content.next", equals: "go" } })`: taken when the tool's answer has `next: "go"`. Every step has two of them: `go` to the next step (the last
+  one to `out`) and `stop` to `out`. Two edges between the same steps need different `id`s. `workflowEdge("input", "branch")` has no condition.
+- `workflowLoopEdge(from, "tirion", { until: { path: "output.content.again", equals: "no" }, maxPasses })`: taken as long as the answer does not have `again: "no"`. `guard` and `new_hires` loop with 6 passes,
+  `sonarqube` with 4. The crew's own limits are lower; these are a safety net.
+- `tool({ name, description, inputSchema, annotations: { idempotent: true }, execute })`, as in `src/tools.ts`. The input is `{ fp: string }`. Without `idempotent`, Omega does not run a step again that a kill cut off.
+
+Each tool opens the job (`openJob(fp, ops, event)`), calls its function and returns `{ next, again: next === "retry" ? "yes" : "no" }`. When the function throws anything but a `Pause`, log `ERROR`,
+`fix <fp>, step <name>: <message, at most 300 characters>`, and throw it again: the run ends, and its checkpoint stays at this step. A table of the six steps (name, description, function) keeps this short.
+
+## `src/fix/flow.ts` exports
+
+- `fixWorkflow()`: the workflow.
+- `unfinished(fp)`: the checkpoint in `<jobDir>/checkpoint.json` when `out` is not among its `completedNodeIds`, else null. `forgetFlow(fp)`: deletes that file.
+- `goesOn(fp, nightId, ops): boolean`: a fix goes on when its saved state is from this night, it is unfinished, and the project has not moved on: `git ls-remote https://github.com/<owner>/<repo> HEAD` gives the commit in
+  `
+[… 4319 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_70df4a6c4d159ec6
+tirion: incomplete after 0s · no tool calls · session sess_70df4a6c4d159ec6
+warning: the work stopped before it was finished. The window Ollama loaded this model with, 12,288 tokens, is smaller than the 24,726 tokens Tirion sends with room for a reply even with the conversation folded · raise `num_ctx` to 65536 or more in its Provider profile, in /config provider-profiles
+
+===== 2026-12-23T09:58:36.321Z ollama/qwen3-8b-16k:latest
+----- to Tirion
+Build `src/fix/flow.ts`: a fix as one Omega workflow with loops. Then replace `src/fixer.ts` with a short file that uses it. After this task a crew killed at any moment of a fix goes on where it stopped,
+and no finished work is done twice.
+Read `src/runner.ts` and `src/workflow.ts` (the same pattern for a check), every file in `src/fix/`, `tests/fix-flow.test.ts`, and how `src/cli.ts` and the tests use `src/fixer.ts`.
+
+## The workflow
+
+```
+input -> branch -> tirion -> guard -> new_hires -> pull_request -> sonarqube -> out
+                     ^         |          |                            |
+                     +---------+----------+----------- "retry" --------+
+```
+
+| Step (also the tool's name) | Role | Function |
+| --- | --- | --- |
+| `branch` | Shift Lead | `takeBranch` |
+| `tirion` | Fixer | `tirionTurn` |
+| `guard` | Gatekeeper | `guardFix` |
+| `new_hires` | New Hires | `newHires` |
+| `pull_request` | Gatekeeper | `openPullRequest` |
+| `sonarqube` | Gatekeeper | `readSonarQube` |
+
+Omega, from `@future-agi/omega-core`:
+
+- `defineWorkflow({ id, name, outputNodeId: "out", steps, edges })` returns `{ workflow }`. Steps: `inputStep()`, `toolStep(id, toolName, { arguments: { fp: "{{input.fp}}" } })`, `outputStep("out", { input: { fp: "{{input.fp}}" } })`.
+- `workflowEdge(from, to, { id, kind: "branch", condition: { path: "output.content.next", equals: "go" } })`: taken when the tool's answer has `next: "go"`. Every step has two of them: `go` to the next step (the last
+  one to `out`) and `stop` to `out`. Two edges between the same steps need different `id`s. `workflowEdge("input", "branch")` has no condition.
+- `workflowLoopEdge(from, "tirion", { until: { path: "output.content.again", equals: "no" }, maxPasses })`: taken as long as the answer does not have `again: "no"`. `guard` and `new_hires` loop with 6 passes,
+  `sonarqube` with 4. The crew's own limits are lower; these are a safety net.
+- `tool({ name, description, inputSchema, annotations: { idempotent: true }, execute })`, as in `src/tools.ts`. The input is `{ fp: string }`. Without `idempotent`, Omega does not run a step again that a kill cut off.
+
+Each tool opens the job (`openJob(fp, ops, event)`), calls its function and returns `{ next, again: next === "retry" ? "yes" : "no" }`. When the function throws anything but a `Pause`, log `ERROR`,
+`fix <fp>, step <name>: <message, at most 300 characters>`, and throw it again: the run ends, and its checkpoint stays at this step. A table of the six steps (name, description, function) keeps this short.
+
+## `src/fix/flow.ts` exports
+
+- `fixWorkflow()`: the workflow.
+- `unfinished(fp)`: the checkpoint in `<jobDir>/checkpoint.json` when `out` is not among its `completedNodeIds`, else null. `forgetFlow(fp)`: deletes that file.
+- `goesOn(fp, nightId, ops): boolean`: a fix goes on when its saved state is from this night, it is unfinished, and the project has not moved on: `git ls-remote https://github.com/<owner>/<repo> HEAD` gives the commit in
+  `
+[… 4319 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_84c2b64fa7f829f5
+tirion: incomplete after 0s · no tool calls · session sess_84c2b64fa7f829f5
+warning: the work stopped before it was finished. The window Ollama loaded this model with, 12,288 tokens, is smaller than the 24,726 tokens Tirion sends with room for a reply even with the conversation folded · raise `num_ctx` to 65536 or more in its Provider profile, in /config provider-profiles
+
+===== 2026-12-23T09:58:47.220Z ollama/qwen3-8b-16k:latest
+----- to Tirion
+Build `src/fix/flow.ts`: a fix as one Omega workflow with loops. Then replace `src/fixer.ts` with a short file that uses it. After this task a crew killed at any moment of a fix goes on where it stopped,
+and no finished work is done twice.
+Read `src/runner.ts` and `src/workflow.ts` (the same pattern for a check), every file in `src/fix/`, `tests/fix-flow.test.ts`, and how `src/cli.ts` and the tests use `src/fixer.ts`.
+
+## The workflow
+
+```
+input -> branch -> tirion -> guard -> new_hires -> pull_request -> sonarqube -> out
+                     ^         |          |                            |
+                     +---------+----------+----------- "retry" --------+
+```
+
+| Step (also the tool's name) | Role | Function |
+| --- | --- | --- |
+| `branch` | Shift Lead | `takeBranch` |
+| `tirion` | Fixer | `tirionTurn` |
+| `guard` | Gatekeeper | `guardFix` |
+| `new_hires` | New Hires | `newHires` |
+| `pull_request` | Gatekeeper | `openPullRequest` |
+| `sonarqube` | Gatekeeper | `readSonarQube` |
+
+Omega, from `@future-agi/omega-core`:
+
+- `defineWorkflow({ id, name, outputNodeId: "out", steps, edges })` returns `{ workflow }`. Steps: `inputStep()`, `toolStep(id, toolName, { arguments: { fp: "{{input.fp}}" } })`, `outputStep("out", { input: { fp: "{{input.fp}}" } })`.
+- `workflowEdge(from, to, { id, kind: "branch", condition: { path: "output.content.next", equals: "go" } })`: taken when the tool's answer has `next: "go"`. Every step has two of them: `go` to the next step (the last
+  one to `out`) and `stop` to `out`. Two edges between the same steps need different `id`s. `workflowEdge("input", "branch")` has no condition.
+- `workflowLoopEdge(from, "tirion", { until: { path: "output.content.again", equals: "no" }, maxPasses })`: taken as long as the answer does not have `again: "no"`. `guard` and `new_hires` loop with 6 passes,
+  `sonarqube` with 4. The crew's own limits are lower; these are a safety net.
+- `tool({ name, description, inputSchema, annotations: { idempotent: true }, execute })`, as in `src/tools.ts`. The input is `{ fp: string }`. Without `idempotent`, Omega does not run a step again that a kill cut off.
+
+Each tool opens the job (`openJob(fp, ops, event)`), calls its function and returns `{ next, again: next === "retry" ? "yes" : "no" }`. When the function throws anything but a `Pause`, log `ERROR`,
+`fix <fp>, step <name>: <message, at most 300 characters>`, and throw it again: the run ends, and its checkpoint stays at this step. A table of the six steps (name, description, function) keeps this short.
+
+## `src/fix/flow.ts` exports
+
+- `fixWorkflow()`: the workflow.
+- `unfinished(fp)`: the checkpoint in `<jobDir>/checkpoint.json` when `out` is not among its `completedNodeIds`, else null. `forgetFlow(fp)`: deletes that file.
+- `goesOn(fp, nightId, ops): boolean`: a fix goes on when its saved state is from this night, it is unfinished, and the project has not moved on: `git ls-remote https://github.com/<owner>/<repo> HEAD` gives the commit in
+  `
+[… 4319 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_4e90efc3bb091032
+tirion: incomplete after 0s · no tool calls · session sess_4e90efc3bb091032
+warning: the work stopped before it was finished. The window Ollama loaded this model with, 12,288 tokens, is smaller than the 24,726 tokens Tirion sends with room for a reply even with the conversation folded · raise `num_ctx` to 65536 or more in its Provider profile, in /config provider-profiles
+
+===== 2026-12-23T10:01:55.401Z ollama/qwen3-8b-16k:latest
+----- to Tirion
+src/fix/flow.ts and src/fixer.ts are there already, from the task "fix flow, one Omega workflow with loops replaces the old fixer". The reviewer names what to change:
+
+Only one thing is wrong, in `src/fix/flow.ts`, function `goesOn`. A fix goes on only when it is unfinished. A fix that is through (its checkpoint has `out`) must not run again. Change the line `if (state.nightId !== nightId) return false;` to `if (state.nightId !== nightId || !unfinished(fp)) return false;`. Nothing else changes, and `src/fixer.ts` stays as it is.
+
+## Begin
+
+1: read_slice of the file you have to change, whole. 2: all corrections with apply_patch, in one answer. Then stop. Change only what is named here; everything else in the file stays as it is. Never change a test.
+----- from Tirion
+tirion: session sess_8b110d3540ec844f
+warning: Run warning: ollama/qwen3-8b-16k:latest: Ollama runs part of this model on the CPU at the context window Tirion asks for, so reading each prompt takes several times longer. A smaller Context window (`num_ctx`) for this Ollama Provider profile in /config may fit it on the GPU.
+tool: read_slice · ~/nh-build-a/src/fix/flow.ts
+tool: apply_patch · ~/nh-build-a/src/fix/flow.ts
+tool: shell · npx tsc -p . --noEmit && npm test
+tool: shell · npx tsc -p . --noEmit && npm test · denied: `shell` is not available for this run: the `--allow-tool` / `allowTools` list restricts it to "read_slice", "apply_patch", which this tool does not match. Run restrictions are fixed before the run starts and cannot be widened from inside it: use the tools you have, or report what is blocked and why it is needed.
+The fix was applied successfully to `src/fix/flow.ts`:
+
+✅ **Change**: Updated `goesOn` to `if (state.nightId !== nightId || !unfinished(fp)) return false;`
+
+⚠️ **Note**: The `shell` command was denied per runtime restrictions. You can still verify the change by:
+1. Manually running `npx tsc -p . --noEmit` to check TypeScript validity
+2. Running `npm test` separately to confirm tests pass
+
+The code change matches the exact specification provided.
+tirion: completed in 1m 45s · 3 tool calls · 1 denied · 2 files · qwen3-8b-16k:latest · 25,275 input and 1,452 output tokens · $0.00 · session sess_8b110d3540ec844f

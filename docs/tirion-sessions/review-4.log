@@ -1,0 +1,86 @@
+===== 2026-12-23T09:21:34.853Z gemini-4-helium
+----- to Tirion
+A review of the guard step, `src/fix/gatekeeper.ts`, found three mistakes. The test shows them now.
+
+1. The README is not always called `README.md`. Read it with `readmeAt(job, rev)` from `./job.js`, which knows the other names. Today a fix could delete a setup step from a `Readme.md` and nobody would notice.
+2. The last feedback names the machine with the words of `machine(job.state.failure.image)` from `./task.js` ("a clean Debian machine with Python 3.14 and pip, and no Node"). Today it says literally "machine(python:3.14-slim)".
+3. `fileAt` and `planAt` take "HEAD" as a revision, so `headSha` isn't needed here.
+
+Small edits only: everything else in this file is right.
+
+Tests: `node --import tsx --test tests/fix-gatekeeper.test.ts`
+
+Files you write: src/fix/gatekeeper.ts
+
+How to work: change only what the task names, with small edits (apply_patch). Then run the types and the tests of this task, and correct what fails. Don't run the other tests: the build script does that after you. The rules for this repository are in AGENTS.md. The files you need are below, so don't search for them; read others only when something is missing.
+
+## Files you need
+
+### src/fix/gatekeeper.ts
+```
+// Gatekeeper logic to validate fixes before they are proven.
+import { type Job, type Answer } from "./types.js";
+import { checkFix } from "../guard.js";
+import { tryAgain, handOver } from "./handover.js";
+import { wholeDiff, fileAt, headSha, planAt } from "./job.js";
+import { stepCheck, shortName } from "./task.js";
+
+function getSilencedLine(line: string): string | null {
+  const silencingPatterns = [
+    "NOSONAR", "# noqa", "eslint-disable", "pylint: disable", "# type: ignore",
+    "@ts-ignore", "@ts-nocheck", "@ts-expect-error"
+  ];
+  const content = line.substring(1).trim();
+  for (const pattern of silencingPatterns) {
+    if (content.toLowerCase().includes(pattern.toLowerCase())) {
+      return content.substring(0, 120);
+    }
+  }
+  return null;
+}
+
+export function guardFix(job: Job): Answer {
+  const diff = wholeDiff(job);
+  const lines = diff.split("\n");
+
+  // 1. Check for silenced checks
+  for (const line of lines) {
+    if (line.startsWith("+++ b/")) continue;
+    if (line.startsWith("+")) {
+      const silenced = getSilencedLine(line);
+      if (silenced) {
+        job.log("GUARD", `rejected ${job.state.fp}: it silences a check: ${silenced}`);
+        return tryAgain(job, {
+          by: "guard",
+          progress: false,
+          feedback: `The crew's guard refused the change because this line silences a check instead of fixing the problem: ${silenced}`
+        });
+      }
+    }
+  }
+
+  // 2. Run checkFix
+  const readmeBefore = fileAt(job, job.state.baseSha, "README.md");
+  const readmeAfter = fileAt(job, headSha(job), "README.md");
+  const reqsBefore = fileAt(job, job.state.baseSha, "requirements.txt");
+  const reqsAfter = fileAt(job, headSha(job), "requirements.txt");
+
+  const guardResult = checkFix({
+    diff,
+    readmeBefore,
+    readmeAfter,
+    require
+[… 9355 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_35acdc680a270c40
+tool: read_slice · src/fix/gatekeeper.ts
+tool: apply_patch · src/fix/gatekeeper.ts
+tool: shell · npx tsc -p . --noEmit; tsc_rc=$?; node --import tsx --test tests/fix-gatekeeper.test.ts; test_rc=$?; exit $((tsc_rc || test_rc))
+Updated `src/fix/gatekeeper.ts`:
+
+- Switched README reads to `readmeAt(job, job.state.baseSha)` and `readmeAt(job, "HEAD")` (imported from `./job.js`).
+- Replaced `headSha(job)` calls in `fileAt` and `planAt` with `"HEAD"` and removed the unused `headSha` import.
+- Replaced `machine(${shortName(job.state.failure.image)})` in the step-check feedback with `${machine(job.state.failure.image)}` (imported `machine` from `./task.js` in place of `shortName`).
+
+`npx tsc -p . --noEmit` and `node --import tsx --test tests/fix-gatekeeper.test.ts` both exited 0 (8/8 passing).
+tirion: completed in 24s · 3 tool calls · 1 file · gemini-4-helium · 31,669 input and 2,298 output tokens · $0.06 · session sess_35acdc680a270c40

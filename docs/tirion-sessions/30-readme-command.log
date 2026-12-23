@@ -1,0 +1,50 @@
+===== 2026-12-23T03:24:33.235Z gemini-4-hydrogen
+----- to Tirion
+Build the first two files of the README reader: `src/readme/types.ts` and `src/readme/command.ts`. The reader turns a README into the commands a newcomer on a clean Linux machine types. This part reads ONE line.
+The old `src/readme.ts` stays as it is for now; don't copy from it, write this from the task.
+
+## `src/readme/types.ts` (types only)
+
+- `Lang = "python" | "node"`
+- `Step`: `n: number`, `command: string`, `source: "readme" | "inferred"` (inferred: not typed in the README exactly like this), `kind?: "setup" | "run" | "test"`, `background?: boolean`, `server?: boolean`,
+  `readyCheck?: { port: number }`.
+- `Finding`: `kind` (one of `windows-only`, `needs-secret`, `no-setup-steps`, `usage-examples-skipped`, `docker-step-skipped`, `local-model-step-skipped`, `other-system-step-skipped`,
+  `other-language-step-skipped`), `message: string`, `severity: "info" | "warning" | "error"`.
+- `CodeLine`: one line of a code block: `text`, `lang` (strings), `block: number`, `headings: string[]`, `intro: string`, `alternative: boolean`.
+- `Command`: `command: string`, `comment: string`, `translated: boolean`.
+
+## `src/readme/command.ts`
+
+Work with words (`line.split(" ")`), `startsWith` and small patterns rather than one big regular expression.
+
+- `WINDOWS_FENCES`: a `Set` of the code block languages powershell, pwsh, ps1, cmd, bat.
+- `stripPrompt(line): { cmd, prompted, windows }`: takes a shell prompt off. First an environment's name: `(venv) `. Then `PS C:\x> `, `PS> ` or `C:\x>` (prompted and windows); or `$ `, `me@pc:~/app$ ` (prompted).
+  A leading `> ` is taken off too, but does not count as a prompt.
+- `splitComment(line): { cmd, comment }`: the comment starts at the first `#` that stands at the beginning or after a space, and is not inside single or double quotes. `comment` keeps its `#`. `cmd` is trimmed.
+- `translateWindows(cmd, windowsLine: boolean): string`: the same command on Linux:
+  - `py app.py` and `py -3.12 -m venv v` start with `python `; `copy a b` becomes `cp a b`; `$env:NAME="x"` becomes `export NAME="x"`;
+  - `<venv>\Scripts\activate` (also with `.bat` or `.ps1`, with `/`, after `&`, `source`, `.` or `call`, or after `&&`) becomes `. <venv>/bin/activate`;
+  - `<venv>\Scripts\python.exe` (any program in that folder, with or without `.exe`) becomes `<venv>/bin/python`;
+  - when something above changed, or `windowsLine` is true: `python.exe`, `pip.exe`, `node.exe`, `npm.exe` at the start lose `.exe`, and words that are only a path with backslashes (`scripts\seed.py`) get slashes.
+    A Linux line that needed none of this keeps its backslashes (`print('a\n')`).
+- `coreCommand(cmd): string`: what a command really starts: the last part of `a && b` or `a; b`; without leading `NAME=value` words; without `uv run`, `poetry run`, `pipenv run`; without a virtual environment's
+  path (`.venv/bin/python` is `python`); `python3` and `python3.12` are `python`; without npm's, pnpm's or yarn's folder option (`npm --prefix web run dev` is `npm run de
+[… 7456 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_467237178b0f5420
+tool: read_slice
+tool: read_slice · failed: no output
+tool: write_file · src/readme/types.ts
+tool: write_file · src/readme/command.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/readme-command.test.ts
+tool: shell · node --import tsx --test tests/*.test.ts
+Created `src/readme/types.ts` and `src/readme/command.ts`:
+
+- `src/readme/types.ts`: defines `Lang`, `Step`, `FindingKind`, `Finding`, `CodeLine`, and `Command`.
+- `src/readme/command.ts`: implements `WINDOWS_FENCES`, `stripPrompt`, `splitComment`, `translateWindows`, `coreCommand`, `isKnownCommand`, and `readCommand` (with diagram and file-tree filtering).
+
+Verification:
+- `npx tsc -p . --noEmit` passed (exit 0).
+- `node --import tsx --test tests/readme-command.test.ts` passed (7/7).
+- `node --import tsx --test tests/*.test.ts` passed (96/96).
+tirion: completed in 1m 50s · 5 tool calls · 1 failed · 2 files · gemini-4-hydrogen · 105,946 input and 11,694 output tokens · $0.20 · session sess_467237178b0f5420

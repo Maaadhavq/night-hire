@@ -1,0 +1,34 @@
+/* The morning letter's look, light and dark. Class names: letter, answer, works, fixed, needs, waiting, scroll, intro, legend, diary. */
+:root { --bg: #efeae0; --paper: #fdfbf6; --ink: #1f2430; --soft: #666b78; --line: #e4dccd;
+  --works: #2b7350; --works-bg: #e1f0e7; --fixed: #2b5a9e; --fixed-bg: #e0eaf7; --needs: #935408; --needs-bg: #faecd3; --kill: #b3372b; --quiet: #efeade; }
+@media (prefers-color-scheme: dark) { :root { --bg: #111318; --paper: #1a1d24; --ink: #e8e5de; --soft: #9da3b0; --line: #2d313c;
+  --works: #83cba4; --works-bg: #1c3228; --fixed: #93b8f0; --fixed-bg: #1b2a43; --needs: #e8b36b; --needs-bg: #392a14; --kill: #f08a7c; --quiet: #262a33; } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 16px; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 40px clamp(20px, 6vw, 56px); background: var(--paper); border: 1px solid var(--line); border-radius: 4px; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 14px; }
+header b { color: var(--ink); }
+.letter { font: 20px/1.55 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+.letter p { margin: 0 0 14px; }
+h1 { margin: 28px 0 14px; font: inherit; }
+h2 { margin: 36px 0 10px; font-size: 17px; }
+.answer { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 22px 0 28px; padding: 0; list-style: none; }
+.answer li { padding: 12px 14px; border-radius: 4px; font-size: 14px; }
+.answer b { display: block; font-size: 32px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.works { color: var(--works); background: var(--works-bg); } .fixed { color: var(--fixed); background: var(--fixed-bg); } .needs { color: var(--needs); background: var(--needs-bg); } .waiting { color: var(--soft); background: var(--quiet); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-weight: 600; } thead th { color: var(--soft); font-weight: 400; }
+th, td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); }
+tbody th { font-weight: 500; overflow-wrap: anywhere; }
+td span { display: inline-block; min-width: 64px; padding: 1px 8px; border-radius: 3px; text-align: center; white-space: nowrap; }
+ul, ol { margin: 0; padding-left: 20px; } li { margin: 0 0 10px; } .plain { padding: 0; list-style: none; }
+p.intro { margin: 0 0 12px; color: var(--soft); }
+a { color: var(--fixed); text-underline-offset: 2px; }
+code { font: 0.88em ui-monospace, Consolas, monospace; background: color-mix(in srgb, var(--line) 55%, transparent); padding: 1px 4px; border-radius: 3px; overflow-wrap: anywhere; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 4px 0 0; padding: 0; list-style: none; color: var(--soft); font-size: 13px; } .legend li { margin: 0; }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+.diary { margin: 20px 0 0; padding: 0; list-style: none; } .diary li { display: flex; gap: 14px; margin: 0 0 6px; } .diary time { color: var(--soft); font-variant-numeric: tabular-nums; }
+svg { display: block; width: 100%; height: auto; } svg text { fill: var(--soft); font: 11px system-ui, sans-serif; }
+footer { margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
+@media (max-width: 520px) { body { padding: 0; } main { border: 0; border-radius: 0; } .answer b { font-size: 26px; } .answer li { padding: 10px; } }

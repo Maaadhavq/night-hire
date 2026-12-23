@@ -1,0 +1,95 @@
+===== 2026-12-23T09:11:40.439Z gemini-3.1-flash-lite
+----- to Tirion
+Build `src/fix/pull-request.ts` again. A review took the first version out: it was green, but it had the examples of the test built in. It recognised the test's own repository, always wrote `python:3.14-slim`,
+`pip install -r requirements.txt` and "1 round", and named the night in place of the Tirion session. At night it would have written to the wrong repository.
+
+Every fact comes from the job:
+
+- the repository is `<state.owner>/<state.failure.repo>`; the container is `shortName(state.failure.image)`
+- the step that stopped is `state.failure.failedStep` (a text like "2"); its command comes from `planAt(job, state.baseSha).plan.steps`, the one whose `n` is that number
+- the session is `loadRecord(state.fp)?.sessionId`; the rounds are counted in `state.redos`; "1 round", "2 rounds"
+
+Write small functions: the title, the description (a list of paragraphs, empty ones filtered out, joined with an empty line), the open pull request, and `openPullRequest` itself, which only joins them. No code for a single test, no empty `if`.
+
+`openPullRequest(job): Answer`:
+
+1. The title: `Night Hire: <describeChange(wholeDiff(job))>`; for a ticket `Night Hire: <SonarQube's message without its last full stop> (<file>)`. At most 120 characters.
+2. A dry run (`NIGHT_HIRE_DRY_RUN` is "1"): log `FIX`, `dry run: fix <fp> passed the cheat guard and a fresh new hire; not pushing, no PR`, save the record with status `dry-run-verified`, `check: CHECK`, `provenOn`,
+   `verifyMs`, `title` and `proofs` (from `state.proven`), answer `stop`.
+3. `git push -q origin <branch>`. Throw `push failed` when git fails: the workflow then stays at this step and tries again later.
+4. Is it open already? `gh pr list --repo <owner>/<repo> --head <branch> --state open --json number,url` prints a JSON list (text that is not JSON means none).
+   - Yes: `gh pr edit <n> --repo … --title … --body …`.
+   - No: `gh pr create --repo … --head <branch> --base <defaultBranch> --title … --body …`. Take the address (`https://github.com/<owner>/<repo>/pull/<n>`) and the number from its output; without one throw
+     `could not open the PR: <the last 200 characters of the output>`.
+   Run `GH` through `job.ops.sh`, in the clone.
+5. `state.pr = { number, url }`, `saveState(state)`; `recordPullRequest(job, pr, title)`.
+6. Log `PR`: `opened <url> for <fp>: <title without "Night Hire: ">`, or `updated <url> for <fp>: … (proven again; the description says how)`, with `{ pr, commit: headSha(job) }` as data. Answer `go`.
+
+The description is written for a developer who has two minutes. Paragraphs with an empty line between them, empty ones left out:
+
+- **What a new hire hit:** following the README in a clean `python:3.14-slim` container, setup stopped at step 1 (`pip install -r requirements.txt`). <summary, else cause>
+  The command is that step of the plan at `baseSha`. For the cause `no-setup-steps`: "there was nothing to follow" in place of "setup stopped …".
+  For a ticket instead: **First ticket:** SonarQube rep
+[… 22270 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_d404c1b7f7a5981a
+tirion: provider retry 1 · rate limited · retrying in 13s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: read_slice · src/fix/pull-request.ts
+tool: apply_patch · src/fix/pull-request.ts
+tool: apply_patch · src/fix/pull-request.ts · failed: search text was not found
+tool: apply_patch · src/fix/pull-request.ts
+tool: apply_patch · src/fix/pull-request.ts · failed: search text was not found
+tool: read_slice · src/fix/pull-request.ts
+tirion: failed after 54s · 4 tool calls · 2 failed · 1 file · gemini-3.1-flash-lite · 90,163 input and 6,484 output tokens · $0.00 · session sess_d404c1b7f7a5981a
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.1-flash-lite, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 22h48m19.803326765s. · wait for Google's daily reset or ask Google for more quota
+  next: wait for Google's daily reset or ask Google for more quota, then continue it in the session with `tirion --resume sess_d404c1b7f7a5981a`, or now on another provider's model with `tirion --resume sess_d404c1b7f7a5981a --build-provider-profile <profile> --build-base-model <id>`
+
+===== 2026-12-23T09:20:29.582Z gemini-4-helium
+----- to Tirion
+Build `src/fix/pull-request.ts` again. A review took the first version out: it was green, but it had the examples of the test built in. It recognised the test's own repository, always wrote `python:3.14-slim`,
+`pip install -r requirements.txt` and "1 round", and named the night in place of the Tirion session. At night it would have written to the wrong repository.
+
+Every fact comes from the job:
+
+- the repository is `<state.owner>/<state.failure.repo>`; the container is `shortName(state.failure.image)`
+- the step that stopped is `state.failure.failedStep` (a text like "2"); its command comes from `planAt(job, state.baseSha).plan.steps`, the one whose `n` is that number
+- the session is `loadRecord(state.fp)?.sessionId`; the rounds are counted in `state.redos`; "1 round", "2 rounds"
+
+Write small functions: the title, the description (a list of paragraphs, empty ones filtered out, joined with an empty line), the open pull request, and `openPullRequest` itself, which only joins them. No code for a single test, no empty `if`.
+
+`openPullRequest(job): Answer`:
+
+1. The title: `Night Hire: <describeChange(wholeDiff(job))>`; for a ticket `Night Hire: <SonarQube's message without its last full stop> (<file>)`. At most 120 characters.
+2. A dry run (`NIGHT_HIRE_DRY_RUN` is "1"): log `FIX`, `dry run: fix <fp> passed the cheat guard and a fresh new hire; not pushing, no PR`, save the record with status `dry-run-verified`, `check: CHECK`, `provenOn`,
+   `verifyMs`, `title` and `proofs` (from `state.proven`), answer `stop`.
+3. `git push -q origin <branch>`. Throw `push failed` when git fails: the workflow then stays at this step and tries again later.
+4. Is it open already? `gh pr list --repo <owner>/<repo> --head <branch> --state open --json number,url` prints a JSON list (text that is not JSON means none).
+   - Yes: `gh pr edit <n> --repo … --title … --body …`.
+   - No: `gh pr create --repo … --head <branch> --base <defaultBranch> --title … --body …`. Take the address (`https://github.com/<owner>/<repo>/pull/<n>`) and the number from its output; without one throw
+     `could not open the PR: <the last 200 characters of the output>`.
+   Run `GH` through `job.ops.sh`, in the clone.
+5. `state.pr = { number, url }`, `saveState(state)`; `recordPullRequest(job, pr, title)`.
+6. Log `PR`: `opened <url> for <fp>: <title without "Night Hire: ">`, or `updated <url> for <fp>: … (proven again; the description says how)`, with `{ pr, commit: headSha(job) }` as data. Answer `go`.
+
+The description is written for a developer who has two minutes. Paragraphs with an empty line between them, empty ones left out:
+
+- **What a new hire hit:** following the README in a clean `python:3.14-slim` container, setup stopped at step 1 (`pip install -r requirements.txt`). <summary, else cause>
+  The command is that step of the plan at `baseSha`. For the cause `no-setup-steps`: "there was nothing to follow" in place of "setup stopped …".
+  For a ticket instead: **First ticket:** SonarQube rep
+[… 22673 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_c1e06e9fd4733cb5
+tool: read_slice · src/fix/pull-request.ts
+tool: apply_patch · src/fix/pull-request.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/fix-pull-request.test.ts
+`src/fix/pull-request.ts` has been rebuilt with all eight corrections:
+
+- Exact imports only (`GH`, `CHECK`, `loadRecord`, `recordPullRequest`, `saveRecord`, `git`, `headSha`, `planAt`, `saveState`, `wholeDiff`, `shortName`, `describeChange`, and types `Answer`, `Job`, `PullRequest`).
+- Push runs through `git(job, "push", "-q", "origin", branch)` (throwing `push failed` on failure), and each `ops.sh(GH, ..., dir)` passes `job.dir`.
+- Split into small helpers: `titleOf`, `stripTrailingDot`, `whatHappened`, `description`, `parsePrList`, `parseCreatedPr`, `upsertPullRequest`, and `openPullRequest`.
+- Failure paragraph resolves the command from `planAt(job, baseSha).plan.steps`, uses `shortName(failure.image)`, and formats `no-setup-steps` vs `setup stopped at step ...`.
+- Session comes from `loadRecord(state.fp)?.sessionId` in backticks, the code block shows `git diff --stat <baseSha>..HEAD`, and SonarQube redo rounds are counted once as `1 round` / `N rounds`.
+- Dry runs save no state and record `check: CHECK`.
+- PR creation parses `https://github.com/<owner>/<repo>/pull/<n>` with `Number.parseInt(..., 10)` and throws `could not open the PR: <last 200 chars>` on error or missing URL.
+- Verified with `npx tsc -p . --noEmit && node --import tsx --test tests/fix-pull-request.test.ts` (7/7 passed, exit code 0).
+tirion: completed in 43s · 3 tool calls · 1 file · gemini-4-helium · 66,154 input and 7,850 output tokens · $0.11 · session sess_c1e06e9fd4733cb5

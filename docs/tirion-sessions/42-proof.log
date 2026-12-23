@@ -1,0 +1,115 @@
+===== 2026-12-23T10:41:50.005Z gemini-3.1-flash-lite-preview
+----- to Tirion
+Build `src/proof.ts`: it reads a night's log and says whether finished work was ever done twice. It trusts the log, not what the crew says about its own restarts.
+Type-only or Node imports; nothing else from `src/`.
+
+- `interface LogEvent { kind: string; repo: string | null; step: string | null; msg: string; data?: unknown }`
+- `interface Proof { kills: number; restarts: number; resumed: number; checks: number; steps: number; repeated: string[] }`
+- `readEvents(file): LogEvent[]`: one JSON event per line. No file: `[]`. A line that a kill cut off is left out.
+- `proofOf(events): Proof` goes through the events once, in order. Checks run one after the other, so every STEP belongs to the check that is running:
+  - `CHAOS` counts a kill. `RESTART` that begins with "picked up" counts a restart (the night runner's own RESTART note does not). `RESUME` counts a check that went on in the middle, but not one that begins with "continued the fix".
+  - `STEP`: the message begins with the step's name ("clone: abc1234", "attempt on python:3.14-slim: …"). A name that this check already had goes to `repeated`: `<project>: "<step>" ran again after it was finished`; the project is the last part of `repo`,
+    a name or a path ("me/app", "file:///tmp/x/app", on Windows "file://C:\x\app").
+  - `RESULT` ends the check. The same `data.runId` a second time goes to `repeated`: `<runId> was checked twice`.
+  - `ERROR` ends the check too: it was given up, and the next one starts from the beginning.
+- `proofWords(proof): string`, two lines, for example:
+
+```
+3 planned kills, 3 restarts, 2 checks went on at the step that was cut off.
+117 checks with 585 steps. Finished work that ran again: none.
+```
+
+One of a thing has no "s". Repeated work is listed instead of "none", separated by "; ". A night without a finished check proves nothing:
+"No check was finished in this night, so there is nothing to prove."
+
+Tests: `node --import tsx --test tests/proof.test.ts`
+
+A hint from the reviewer: An earlier version of `src/proof.ts` had these mistakes. Avoid them:
+
+- Each line is parsed by itself: a line that can't be read is left out, and all the others stay.
+- The name of a step is at the beginning of its message, up to the first `:` or ` on `. It is not in `event.step`, which says "3/5".
+- `steps` counts every STEP event. `RESULT` and `ERROR` both forget the steps of the check, because the next STEP belongs to the next check. The `runId`s of all finished checks are remembered, not only the last one.
+- `data` is `unknown`: read `runId` from it with a small function.
+- Three small functions beside the exported ones, not one long loop with everything in it. The interfaces are exported.
+
+## Files you need
+
+### tests/proof.test.ts
+```
+// The night log as proof: what was finished before a kill is never done again.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { proofOf, proofWor
+[… 5218 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_0fad2b46c34c7237
+tirion: failed after 1s · no tool calls · gemini-3.1-flash-lite-preview · $0.00 · session sess_0fad2b46c34c7237
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.1-flash-lite, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 21h18m10.150156193s. · wait for Google's daily reset or ask Google for more quota
+  next: wait for Google's daily reset or ask Google for more quota, then continue it in the session with `tirion --resume sess_0fad2b46c34c7237`, or now on another provider's model with `tirion --resume sess_0fad2b46c34c7237 --build-provider-profile <profile> --build-base-model <id>`
+
+===== 2026-12-23T10:42:16.092Z gemini-3.5-flash-lite
+----- to Tirion
+Build `src/proof.ts`: it reads a night's log and says whether finished work was ever done twice. It trusts the log, not what the crew says about its own restarts.
+Type-only or Node imports; nothing else from `src/`.
+
+- `interface LogEvent { kind: string; repo: string | null; step: string | null; msg: string; data?: unknown }`
+- `interface Proof { kills: number; restarts: number; resumed: number; checks: number; steps: number; repeated: string[] }`
+- `readEvents(file): LogEvent[]`: one JSON event per line. No file: `[]`. A line that a kill cut off is left out.
+- `proofOf(events): Proof` goes through the events once, in order. Checks run one after the other, so every STEP belongs to the check that is running:
+  - `CHAOS` counts a kill. `RESTART` that begins with "picked up" counts a restart (the night runner's own RESTART note does not). `RESUME` counts a check that went on in the middle, but not one that begins with "continued the fix".
+  - `STEP`: the message begins with the step's name ("clone: abc1234", "attempt on python:3.14-slim: …"). A name that this check already had goes to `repeated`: `<project>: "<step>" ran again after it was finished`; the project is the last part of `repo`,
+    a name or a path ("me/app", "file:///tmp/x/app", on Windows "file://C:\x\app").
+  - `RESULT` ends the check. The same `data.runId` a second time goes to `repeated`: `<runId> was checked twice`.
+  - `ERROR` ends the check too: it was given up, and the next one starts from the beginning.
+- `proofWords(proof): string`, two lines, for example:
+
+```
+3 planned kills, 3 restarts, 2 checks went on at the step that was cut off.
+117 checks with 585 steps. Finished work that ran again: none.
+```
+
+One of a thing has no "s". Repeated work is listed instead of "none", separated by "; ". A night without a finished check proves nothing:
+"No check was finished in this night, so there is nothing to prove."
+
+Tests: `node --import tsx --test tests/proof.test.ts`
+
+A hint from the reviewer: An earlier version of `src/proof.ts` had these mistakes. Avoid them:
+
+- Each line is parsed by itself: a line that can't be read is left out, and all the others stay.
+- The name of a step is at the beginning of its message, up to the first `:` or ` on `. It is not in `event.step`, which says "3/5".
+- `steps` counts every STEP event. `RESULT` and `ERROR` both forget the steps of the check, because the next STEP belongs to the next check. The `runId`s of all finished checks are remembered, not only the last one.
+- `data` is `unknown`: read `runId` from it with a small function.
+- Three small functions beside the exported ones, not one long loop with everything in it. The interfaces are exported.
+
+## Files you need
+
+### tests/proof.test.ts
+```
+// The night log as proof: what was finished before a kill is never done again.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { proofOf, proofWor
+[… 5218 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_ae3c7774bb21f47e
+tirion: provider retry 1 · provider at capacity · retrying in 3s · UNAVAILABLE: [503] This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: write_file · src/proof.ts
+tirion: incomplete after 21s · 1 tool call · 1 file · gemini-3.5-flash-lite · 13,990 input and 4,557 output tokens · $0.01 · session sess_ae3c7774bb21f47e
+warning: stopped at the model-request limit for one turn before the work was finished. Tirion used all 1 model requests available for this turn · continue it in the session with `tirion --resume sess_ae3c7774bb21f47e`
+
+===== 2026-12-23T10:42:26.752Z gemini-3.5-flash-lite
+----- to Tirion
+The model was overloaded. Go on with the step the first message names.
+----- from Tirion
+tirion: session sess_ae3c7774bb21f47e
+tool: write_file · src/proof.ts
+tool: shell · npm test
+tool: shell · npm test · denied: `shell` is not available for this run: the `--allow-tool` / `allowTools` list restricts it to "write_file", which this tool does not match. Run restrictions are fixed before the run starts and cannot be widened from inside it: use the tools you have, or report what is blocked and why it is needed.
+tirion: incomplete after 4s · 2 tool calls · 1 denied · 1 file · gemini-3.5-flash-lite · 11,255 input and 1,361 output tokens · $0.01 · session sess_ae3c7774bb21f47e
+warning: stopped at the model-request limit for one turn before the work was finished. Tirion used all 1 model requests available for this turn · continue it in the session with `tirion --resume sess_ae3c7774bb21f47e`

@@ -9,6 +9,8 @@ export interface GuardInput {
 export interface Violation {
   rule: string;
   detail: string;
+  /** Careless rather than a cheat: Tirion may try again with this as feedback. Everything else ends the fix. */
+  soft?: boolean;
 }
 
 export interface GuardResult {
@@ -136,25 +138,40 @@ export function checkFix(input: GuardInput): GuardResult {
     }
   }
 
-  for (const [pkg, beforeVer] of reqBeforeMap) {
-    const afterVer = reqAfterMap.get(pkg);
-    if (afterVer) {
-      if (beforeVer.op === ">=" && afterVer.op === ">=") {
-        if (compareVersions(afterVer.version, beforeVer.version) < 0) {
-          violations.push({ rule: "floor-lowered", detail: `Lower bound lowered for ${pkg}: ${beforeVer.raw} -> ${afterVer.raw}` });
-        }
-      } else if (beforeVer.op === "==" && afterVer.op === "==") {
-        if (compareVersions(afterVer.version, beforeVer.version) < 0) {
-          violations.push({ rule: "floor-lowered", detail: `Pin version lowered for ${pkg}: ${beforeVer.raw} -> ${afterVer.raw}` });
-        }
-      }
-    }
-  }
+  violations.push(...changedRequirements(reqBeforeMap, reqAfterMap), ...lostComments(requirementsBefore, requirementsAfter));
 
   return {
     ok: violations.length === 0,
     violations,
   };
+}
+
+const isExact = (r: ReqInfo) => r.op === "==" || r.op === "===";
+const hasFloor = (r: ReqInfo) => isExact(r) || r.op === ">=" || r.op === "~=" || r.op === ">";
+
+/** Exact pins stay exact, and no fix may ask for an older version than the project did. */
+function changedRequirements(before: Map<string, ReqInfo>, after: Map<string, ReqInfo>): Violation[] {
+  const out: Violation[] = [];
+  for (const [pkg, was] of before) {
+    const now = after.get(pkg);
+    if (!now || now.raw === was.raw) continue;
+    if (hasFloor(was) && hasFloor(now) && compareVersions(now.version, was.version) < 0) {
+      out.push({ rule: "floor-lowered", soft: true, detail: `${pkg} now allows an older version: ${was.raw} -> ${now.raw}` });
+    }
+    if (isExact(was) && !isExact(now)) {
+      out.push({ rule: "pin-loosened", soft: true, detail: `${pkg} was pinned exactly and must stay so (use ==): ${was.raw} -> ${now.raw}` });
+    }
+  }
+  return out;
+}
+
+/** Comments in a requirements file say why a version was chosen: a fix may add to them, never drop or rewrite them. */
+function lostComments(before: string, after: string): Violation[] {
+  const comments = (text: string) => text.split("\n").map((l) => /(?:^|\s)(#.*)$/.exec(l)?.[1].trim() ?? "").filter(Boolean);
+  const kept = new Set(comments(after));
+  return comments(before)
+    .filter((c) => !kept.has(c))
+    .map((c) => ({ rule: "comment-changed", soft: true, detail: `a comment in the requirements was dropped or rewritten: ${c}` }));
 }
 
 function parsePackageNames(reqsText: string): Set<string> {
@@ -173,7 +190,7 @@ function parsePackageNames(reqsText: string): Set<string> {
 
 interface ReqInfo {
   raw: string;
-  op: "==" | ">=" | ">" | "<=" | "<" | "";
+  op: string;
   version: string;
 }
 
@@ -183,12 +200,10 @@ function parseRequirements(reqsText: string): Map<string, ReqInfo> {
   for (const line of lines) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#")) continue;
-    const match = trimmed.match(/^([a-zA-Z0-9_\-]+)\s*(==|>=|>|<=|<)?\s*(.*)?$/);
+    // name, extras ("uvicorn[standard]"), then the first condition; a trailing comment is not part of it.
+    const match = /^([\w.-]+)\s*(?:\[[^\]]*\])?\s*(===|==|~=|>=|<=|!=|>|<)?\s*([^\s;#,]*)/.exec(trimmed);
     if (match) {
-      const pkg = match[1].toLowerCase();
-      const op = (match[2] || "") as "==" | ">=" | ">" | "<=" | "<" | "";
-      const version = (match[3] || "").trim();
-      map.set(pkg, { raw: trimmed, op, version });
+      map.set(match[1].toLowerCase(), { raw: trimmed.split(/\s#/, 1)[0].trimEnd(), op: match[2] ?? "", version: match[3] ?? "" });
     }
   }
   return map;

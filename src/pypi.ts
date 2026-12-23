@@ -119,3 +119,42 @@ export function describeWheelFix(f: WheelFix, py: string): string {
     ? `${f.pkg} ${f.to} is the oldest release after ${f.from} whose ${f.via.dep} (${f.via.version}) has a ready-made build for Python ${py} on Linux x86_64`
     : `${f.pkg} ${f.to} is the oldest release after ${f.from} with a ready-made build for Python ${py} on Linux x86_64`;
 }
+
+/**
+ * Requirements with no upper limit whose newest release is a new major version ("pandas>=2.0.0" installs 3.1.2 today):
+ * the usual reason a project that worked last year fails now.
+ */
+export async function newestMajors(requirements: string, get: Fetcher = politeFetch): Promise<string[]> {
+  const found: string[] = [];
+  for (const raw of requirements.split("\n").slice(0, 60)) {
+    const m = /^\s*([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]]*\])?\s*>=\s*(\d+(?:\.\d+)*)\s*(?:[;#].*)?$/.exec(raw);
+    if (!m) continue;
+    const meta = await get(`https://pypi.org/pypi/${m[1]}/json`);
+    const newest = ((meta?.releases ?? []) as string[]).filter(numeric).sort(cmp).pop();
+    if (newest && Number(newest.split(".")[0]) > Number(m[2].split(".")[0])) found.push(`${m[1]} (asks for >=${m[2]}, installs ${newest})`);
+  }
+  return found;
+}
+
+const series = (v: string) => v.split(".").slice(0, 2).join(".");
+
+/**
+ * For a package whose newest release broke the project: which release series an upper limit can choose from on this
+ * Python (PAD on 23 Dec: "scikit-learn>=1.3" installs 1.9, which dropped an option the project uses; only 1.7 and later
+ * have a build for Python 3.14, so the limit has to be <1.8 or higher). Null when the requirement isn't open-ended.
+ */
+export async function releaseChoice(pkg: string, requirements: string, py: string, get: Fetcher = politeFetch): Promise<string | null> {
+  const open = requirements.split("\n").map((l) => /^\s{0,99}([A-Za-z0-9][\w.-]{0,99})(?:\[[^\]]{0,99}\])?\s{0,99}(?:>=\s{0,99}(\d{1,9}(?:\.\d{1,9}){0,9})\s{0,99})?(?:[;#].*)?$/.exec(l)).find((m) => m && norm(m[1]) === norm(pkg));
+  if (!open) return null;
+  const meta = await get(`https://pypi.org/pypi/${open[1]}/json`);
+  const releases = ((meta?.releases ?? []) as string[]).filter((v) => numeric(v) && (!open[2] || cmp(v, open[2]) >= 0)).sort(cmp);
+  const all = [...new Set(releases.map(series))].slice(-12);
+  if (all.length < 2) return null;
+  for (const s of all) {
+    const last = releases.filter((v) => series(v) === s).pop();
+    const rel = await get(`https://pypi.org/pypi/${open[1]}/${last}/json`);
+    if (!rel || !hasWheelFor(rel.files, py)) continue;
+    return `the error comes from \`${open[1]}\`, which has no upper limit and installs ${releases[releases.length - 1]} today; its release series are ${all.join(", ")}, and ${s} is the oldest with a ready-made build for Python ${py}, so an upper limit has to allow ${s}`;
+  }
+  return null;
+}

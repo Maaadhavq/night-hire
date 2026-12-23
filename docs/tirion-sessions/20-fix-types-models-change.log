@@ -1,0 +1,57 @@
+===== 2026-12-23T08:03:41.581Z gemini-3.5-flash-lite
+----- to Tirion
+Build the first three small files of the new fix flow in `src/fix/`. The old `src/fixer.ts` stays as it is for now.
+Read `src/podman.ts`, `src/worker.ts`, `src/facts.ts`, `src/runner.ts` and `src/state.ts` for the types you import.
+
+## 1. `src/fix/types.ts`: the words the fix flow shares
+
+Only types, plus one class. Import types with `import type`.
+
+- `Issue`: one problem SonarQube reports: `key, rule, severity, type, message, file` (strings), `line?` and `effortMin?` (numbers).
+- `PullRequest`: `number`, `url`.
+- `FixOps extends FactOps` (from `../facts.js`): everything a fix does to the outside world, so tests can replace it:
+  - `sh(cmd: string, args: string[], cwd?: string) => { code: number; out: string }`
+  - `tirion(o: RunTirionFixOptions) => Promise<RunTirionFixResult>` (from `../worker.js`)
+  - `run(o: RunOpts) => Promise<RunResult>` (from `../podman.js`)
+  - `gate(project: string, pr: number, sha: string) => Promise<string>`: SonarQube's gate for one commit
+  - `issues?(project: string, pr: number) => Promise<Issue[]>`: open issues on a pull request
+  - `openIssues?(project: string) => Promise<Issue[]>`: open issues on the default branch
+  - `sleep(ms: number) => Promise<void>`
+- `Redo`: a verdict that sends one commit back to Tirion: `sha`, `by: "guard" | "new hires" | "sonarqube"`, `feedback`, `progress: boolean`.
+- `JobState`: what a fix remembers on disk: `fp`, `nightId`, `owner`, `branch` (strings), `failure: CheckResult` (from `../runner.js`),
+  `ticket?: Issue`, `defaultBranch`, `baseSha` (strings), `redos: Redo[]`, `left: number` (setup steps that were still to go),
+  `seen: string[]` (problems met so far), `receipts: Record<string, unknown>` (finished pieces of work),
+  `proven?: { sha: string; proofs: string[]; provenOn: string[]; ms?: number }`, `pr?: PullRequest`.
+- `Job`: `state: JobState`, `base: string`, `dir: string` (the clone), `ops: FixOps`, `log: (kind: string, msg: string, data?: unknown) => void`.
+- `Answer`: `{ next: "go" | "retry" | "stop" }`: a step's answer, which decides the next edge of the workflow.
+- `export class Pause extends Error {}`: thrown when a fix has to wait and goes on later at the same step.
+
+## 2. `src/fix/models.ts`: Tirion's free models
+
+Files live in `path.join(workDir, "fixes")` (`workDir` from `../paths.js`).
+
+- `fixModels(): string[]`: the environment variable `NIGHT_HIRE_FIX_MODELS` split at commas, trimmed, empty ones dropped; by default
+  `gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3-flash-preview`. Read it on every call.
+- `dailyQuotaUsedUp(text)`: true when a model stopped on its free quota for the DAY. The text names a quota (`RESOURCE_EXHAUSTED`,
+  "exceeded your current quota", "quota exceeded") and a day ("PerDay", "per day", "retry in 14h", or "limit: 500", 1000 or 1500), and
+  does not name a minute ("PerMinute", "per minute"). Ignore case.
+- `perMinuteWait(text): number | null`: seconds to wait after a per-minute limit. Null when it is the daily quota or no limit at al
+[… 14397 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_6099d82dabea539b
+tool: write_file · src/fix/types.ts
+tool: write_file · src/fix/models.ts
+tool: write_file · src/fix/change.ts
+tirion: provider retry 1 · server error · retrying in 0s · This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/fix-models.test.ts tests/fix-change.test.ts
+tirion: provider retry 1 · rate limited · retrying in 58s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: shell · node --import tsx --test tests/*.test.ts
+tool: shell · git status --short
+I have built the first three files of the new fix flow in `src/fix/`:
+
+1. **`src/fix/types.ts`**: Shared types (`Issue`, `PullRequest`, `FixOps`, `Redo`, `JobState`, `Job`, `Answer`) and the `Pause` error class.
+2. **`src/fix/models.ts`**: Free model configuration, daily quota detection, per-minute limits, provider overload classification, rest tracking, and session budgeting.
+3. **`src/fix/change.ts`**: Diff summarization (`describeChange`) for requirement updates, README edits, and fallback file changes with length constraints and deduplication.
+
+All tests (`fix-models.test.ts`, `fix-change.test.ts`, and the entire test suite) pass successfully, and TypeScript typechecking (`tsc`) passes without errors.
+tirion: completed in 3m 00s · 6 tool calls · 3 files · gemini-3.5-flash-lite · 228,547 input and 19,188 output tokens · $0.09 · session sess_6099d82dabea539b

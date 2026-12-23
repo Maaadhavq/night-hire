@@ -1,0 +1,108 @@
+===== 2026-12-23T08:30:01.079Z gemini-3.5-flash-lite
+----- to Tirion
+Build the morning letter's words: `src/report/story.ts` (what it says about each project and about the night, used by the letter and by the web page) and `src/report/letter.ts` (the letter as Markdown).
+Read `src/report/night.ts`, `src/report/words.ts`, `src/report/diary.ts` and `tests/report-letter.test.ts`: the test holds a whole letter, word for word. That is the goal.
+
+The letter is written by the new hire, to the team, after a night of first days at work. It is short, useful and honest.
+
+## `src/report/story.ts` exports
+
+- `count(night, state): Project[]`: the projects in that state.
+- `answer(night)`: "2 yes · 2 fixed tonight · 1 need you", and " · 1 waiting for Tirion" after it when there are any.
+- `opening(night)`: "last night I had 9 first days at work, in 6 projects of yours. Each one on an empty machine, with nothing but the README."
+- `gateWords(gate?)`: "SonarQube passed" (OK), "SonarQube failed" (ERROR), "SonarQube had nothing to check" (NONE), "SonarQube is still looking" (PENDING), else "SonarQube has not answered yet".
+- `ready(project): { repo, number, url, what, proof }[]`: one entry per pull request of its failed checks.
+  - `what`: the fix's title (else the check's summary, else its cause) without "Night Hire: " and without a full stop at the end. An old title may be cut in the middle of `` `code` ``: when it has
+    an odd number of backticks, drop the last one. The same change named twice (parts between ", ") appears once.
+  - `proof`: "new hires got through on Python 3.12, 3.13, 3.14; SonarQube passed" (from `provenOn`; without it only the gate).
+- `problems(project): string[]`: one text per distinct problem (cause and summary) of the failed checks that are not fixed:
+  - Why, with the versions in brackets and a full stop: the summary, but in the letter's own words for `needs-secret` ("The app needs a key, and the README doesn't say how to get one or run without it"), `network` ("The network was too slow for
+    this one, not your fault") and `crew-error` ("The check itself failed"). For `unknown` with a Mentor note (`cause: <words>; fix: …`): "Setup failed; the Mentor's guess: <words>".
+  - Then what is next. A waiting one: "Tirion takes it as soon as it has free quota again." (status `waiting`) or "I try again tonight.". Otherwise by the fix's reason: "none of the 1 tries…": "Tirion's one try did not get a new hire through, so
+    this one is yours."; "none of the 4 tries…": "None of Tirion's 4 tries got a new hire through, so this one is yours."; "cheat guard": "Tirion's fix would only have hidden the problem, so the guard refused it."; "Tirion made no change":
+    "Tirion found no safe change, so this one is yours."; any other reason: "Tirion's fix is not ready: <reason>.". Without a fix, by the cause: `needs-secret`: "Say in the README which key it needs, where to get one, and how to try the app without
+    it."; `needs-database`: "Say in the README which database it needs and how to create it."; `too-slow`: "See whi
+[… 36091 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_ce961e105ef25870
+tool: glob · *
+tool: glob · *
+tirion: provider retry 1 · rate limited · retrying in 28s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tirion: failed after 36s · 2 tool calls · gemini-3.5-flash-lite · 46,506 input and 373 output tokens · $0.01 · session sess_ce961e105ef25870
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.5-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 59.999841053s.; the exhausted quota counts input tokens, with a stated limit of 250000. Every request carries tool schemas, instructions, and any AGENTS.md ahead of your prompt — Tirion budgets 12000 tokens for that framing alone — so if one request exceeds the limit, waiting cannot clear it and a model with a larger token quota is the fix
+  next: wait 1m 00s, then retry it in the session with `tirion --resume sess_ce961e105ef25870`
+
+===== 2026-12-23T08:35:03.672Z gemini-3.5-flash-lite
+----- to Tirion
+The limit has passed. Go on where you stopped.
+----- from Tirion
+tirion: session sess_ce961e105ef25870
+tool: read_slice · tests/report-night.test.ts
+tool: read_slice · tests/report.test.ts
+tool: read_slice · src/report.ts
+tool: grep · story|letter
+tirion: provider retry 1 · provider at capacity · retrying in 2s · UNAVAILABLE: [503] This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: read_slice · docs/tirion-prompts/35-report-letter.md
+tool: shell · node --import tsx --test tests/report-letter.test.ts tests/report-night.test.ts
+tool: shell · node --import tsx --test tests/report-letter.test.ts tests/report-night.test.ts · failed: exit 1
+tirion: provider retry 1 · provider at capacity · retrying in 3s · UNAVAILABLE: [503] This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: read_slice · src/report/diary.ts
+tool: read_slice · tests/report-night.test.ts
+tool: read_slice · tests/report-letter.test.ts
+tirion: provider retry 1 · server error · retrying in 0s · This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: read_slice · src/report.ts
+tool: grep · story
+tirion: provider retry 1 · rate limited · retrying in 27s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tirion: failed after 2m 51s · 11 tool calls · 1 failed · 6 files · gemini-3.5-flash-lite · 540,737 input and 9,445 output tokens · $0.12 · session sess_ce961e105ef25870
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.5-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 59.404432635s.; the exhausted quota counts input tokens, with a stated limit of 250000. Every request carries tool schemas, instructions, and any AGENTS.md ahead of your prompt — Tirion budgets 12000 tokens for that framing alone — so if one request exceeds the limit, waiting cannot clear it and a model with a larger token quota is the fix
+  next: wait 1m 00s, then retry it in the session with `tirion --resume sess_ce961e105ef25870`
+
+===== 2026-12-23T08:53:16.973Z gemini-3.5-flash-lite
+----- to Tirion
+Build the morning letter's words: `src/report/story.ts` (what it says about each project and about the night, used by the letter and by the web page) and `src/report/letter.ts` (the letter as Markdown).
+Read `src/report/night.ts`, `src/report/words.ts`, `src/report/diary.ts` and `tests/report-letter.test.ts`: the test holds a whole letter, word for word. That is the goal.
+
+The letter is written by the new hire, to the team, after a night of first days at work. It is short, useful and honest.
+
+## `src/report/story.ts` exports
+
+- `count(night, state): Project[]`: the projects in that state.
+- `answer(night)`: "2 yes · 2 fixed tonight · 1 need you", and " · 1 waiting for Tirion" after it when there are any.
+- `opening(night)`: "last night I had 9 first days at work, in 6 projects of yours. Each one on an empty machine, with nothing but the README."
+- `gateWords(gate?)`: "SonarQube passed" (OK), "SonarQube failed" (ERROR), "SonarQube had nothing to check" (NONE), "SonarQube is still looking" (PENDING), else "SonarQube has not answered yet".
+- `ready(project): { repo, number, url, what, proof }[]`: one entry per pull request of its failed checks.
+  - `what`: the fix's title (else the check's summary, else its cause) without "Night Hire: " and without a full stop at the end. An old title may be cut in the middle of `` `code` ``: when it has
+    an odd number of backticks, drop the last one. The same change named twice (parts between ", ") appears once.
+  - `proof`: "new hires got through on Python 3.12, 3.13, 3.14; SonarQube passed" (from `provenOn`; without it only the gate).
+- `problems(project): string[]`: one text per distinct problem (cause and summary) of the failed checks that are not fixed:
+  - Why, with the versions in brackets and a full stop: the summary, but in the letter's own words for `needs-secret` ("The app needs a key, and the README doesn't say how to get one or run without it"), `network` ("The network was too slow for
+    this one, not your fault") and `crew-error` ("The check itself failed"). For `unknown` with a Mentor note (`cause: <words>; fix: …`): "Setup failed; the Mentor's guess: <words>".
+  - Then what is next. A waiting one: "Tirion takes it as soon as it has free quota again." (status `waiting`) or "I try again tonight.". Otherwise by the fix's reason: "none of the 1 tries…": "Tirion's one try did not get a new hire through, so
+    this one is yours."; "none of the 4 tries…": "None of Tirion's 4 tries got a new hire through, so this one is yours."; "cheat guard": "Tirion's fix would only have hidden the problem, so the guard refused it."; "Tirion made no change":
+    "Tirion found no safe change, so this one is yours."; any other reason: "Tirion's fix is not ready: <reason>.". Without a fix, by the cause: `needs-secret`: "Say in the README which key it needs, where to get one, and how to try the app without
+    it."; `needs-database`: "Say in the README which database it needs and how to create it."; `too-slow`: "See whi
+[… 43351 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_062f2d714aa7d152
+tirion: provider retry 1 · rate limited · retrying in 57s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: read_slice · src/report/story.ts
+tool: read_slice · src/report/story.ts
+tool: read_slice · src/report/letter.ts
+tool: shell · node --import tsx --test tests/report-letter.test.ts tests/report-night.test.ts
+tool: shell · node --import tsx --test tests/report-letter.test.ts tests/report-night.test.ts · failed: exit 1
+tool: write_file · src/report/story.ts
+tool: write_file · src/report/letter.ts
+tool: shell · node --import tsx --test tests/report-letter.test.ts tests/report-night.test.ts
+tool: shell · node --import tsx --test tests/report-letter.test.ts tests/report-night.test.ts · failed: exit 1
+tool: write_file · src/report/story.ts
+tool: shell · node --import tsx --test tests/report-letter.test.ts tests/report-night.test.ts
+tool: shell · node --import tsx --test tests/report-letter.test.ts tests/report-night.test.ts · failed: exit 1
+tool: write_file · src/report/story.ts
+tool: shell · node --import tsx --test tests/report-letter.test.ts tests/report-night.test.ts
+tool: shell · node --import tsx --test tests/report-letter.test.ts tests/report-night.test.ts · failed: exit 1
+tirion: provider retry 1 · rate limited · retrying in 18s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: write_file · src/report/letter.ts
+tool: shell · node --import tsx --test tests/report-letter.test.ts tests/report-night.test.ts
+tool: shell · npx tsc -p . --noEmit
+I have implemented `src/report/story.ts` and `src/report/letter.ts` to fully satisfy all requirements, narrative generation rules, diary integration, error grouping, and formatting specifications. All tests in `tests/report-letter.test.ts` and `tests/report-night.test.ts` pass successfully, and TypeScript compilation (`npx tsc -p . --noEmit`) succeeds without errors.
+tirion: completed in 4m 14s · 14 tool calls · 2 files · gemini-3.5-flash-lite · 677,858 input and 32,014 output tokens · $0.19 · session sess_062f2d714aa7d152

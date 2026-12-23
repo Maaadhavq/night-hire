@@ -1,0 +1,7 @@
+tirion: session sess_5b07c19cde8f8616
+tool: write_file · package.json
+tool: write_file · tsconfig.json
+permission: write_file · denied under fail-on-ask: matched System deny rule `Edit(.env*)`, which raises this call to you rather than refusing it — tirion's own floor asks, it does not decide for you
+permission: denied once: the selected --prompt-permission-mode denied this request; choose allow-and-record or auto-approve-ask to allow eligible requests; the permission was applied
+tirion: cancelled after 4s · no tool calls · gemini-3.1-flash-lite · 11,986 input and 656 output tokens · $0.00 · session sess_5b07c19cde8f8616
+error: non-interactive prompt requested permission; rerun with --prompt-permission-mode auto-approve-ask to answer every Ask in this run with Allow/Once, or settle this call durably by adding its rule to your User or Local settings: `[permissions]` `allow = ["Edit(.env.example)"]`

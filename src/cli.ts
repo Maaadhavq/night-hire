@@ -1,77 +1,229 @@
-// Night Hire command line: shift, note, report, verify, replay.
-import { runsDir, workDir } from "./paths.js";
-import { loadJson } from "./state.js";
-import path from "node:path";
-import { openNightLog, verifyChain } from "./log.js";
-import { runShift, shiftStatePath } from "./shift.js";
-import { buildMorningReport } from "./report.js";
+// The command line: one table of commands. Each loads what it needs, because "plug" sets the night's folders before anything reads them.
+import fs from "node:fs";
 
-function arg(name: string, fallback?: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`);
-  return i > -1 ? process.argv[i + 1] : fallback;
+type Command = {
+  name: string;
+  about: string;
+  run: (args: string[]) => Promise<void>;
+};
+
+function has(args: string[], flag: string): boolean {
+  return args.includes(flag);
 }
 
-const command = process.argv[2];
+function option(args: string[], flag: string): string | undefined {
+  const idx = args.indexOf(flag);
+  if (idx !== -1 && idx + 1 < args.length) {
+    return args[idx + 1];
+  }
+  return undefined;
+}
+
+async function getNightId(args: string[]): Promise<string | null> {
+  const id = option(args, "--night");
+  if (id) return id;
+
+  try {
+    const { workDir } = await import("./paths.js");
+    const { loadJson } = await import("./state.js");
+    const shift = loadJson(`${workDir}/shift.json`, null);
+    if (shift && shift.nightId) {
+      return shift.nightId;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+async function runShiftCommand(args: string[]) {
+  const { runShift } = await import("./shift.js");
+  const { tryFix, giveTicket } = await import("./fixer.js");
+  const hours = Number(option(args, "--hours") ?? "6.5");
+  const mode = (option(args, "--mode") as "fix" | "check") ?? "fix";
+  const watchMinutes = process.env.NIGHT_HIRE_WATCH_MIN ? Number(process.env.NIGHT_HIRE_WATCH_MIN) : undefined;
+  const recheckHours = process.env.NIGHT_HIRE_RECHECK_HOURS ? Number(process.env.NIGHT_HIRE_RECHECK_HOURS) : undefined;
+
+  const { nightId, checks } = await runShift({
+    hours,
+    mode,
+    onFailure: tryFix,
+    onPass: giveTicket,
+    watchMinutes,
+    recheckHours,
+  });
+  console.log(`shift ${nightId}: ${checks} checks`);
+}
+
+async function runReportCommand(args: string[]) {
+  const nightId = await getNightId(args);
+  if (!nightId) {
+    console.error("There is no night yet. Start one, or name one with --night <id>.");
+    process.exit(1);
+  }
+
+  const { runsDir } = await import("./paths.js");
+  const eventsFile = `${runsDir}/${nightId}/events.jsonl`;
+
+  if (!fs.existsSync(eventsFile)) {
+    console.error(`There is no night ${nightId} in ${runsDir}.`);
+    process.exit(1);
+  }
+
+  const { buildMorningReport } = await import("./report.js");
+  const { workDir } = await import("./paths.js");
+  const { markdown } = buildMorningReport({
+    nightId,
+    runsDir,
+    workDir,
+  });
+  console.log(markdown);
+}
+
+async function runProofCommand(args: string[]) {
+  const nightId = await getNightId(args);
+  if (!nightId) {
+    console.error("There is no night yet. Start one, or name one with --night <id>.");
+    process.exit(1);
+  }
+
+  const { runsDir } = await import("./paths.js");
+  const eventsFile = `${runsDir}/${nightId}/events.jsonl`;
+
+  if (!fs.existsSync(eventsFile)) {
+    console.error(`There is no night ${nightId} in ${runsDir}.`);
+    process.exit(1);
+  }
+
+  const { proofWords, proofOf, readEvents } = await import("./proof.js");
+  const { chainWords, verifyChain } = await import("./log.js");
+
+  const events = readEvents(eventsFile);
+  const proof = proofOf(events);
+  console.log(proofWords(proof));
+
+  const chain = verifyChain(eventsFile);
+  console.log(`${nightId}: ${chainWords(chain)}`);
+  if (!chain.ok) {
+    process.exit(2);
+  }
+}
+
+async function runVerifyCommand(args: string[]) {
+  const nightId = await getNightId(args);
+  if (!nightId) {
+    console.error("There is no night yet. Start one, or name one with --night <id>.");
+    process.exit(1);
+  }
+
+  const { runsDir } = await import("./paths.js");
+  const eventsFile = `${runsDir}/${nightId}/events.jsonl`;
+
+  if (!fs.existsSync(eventsFile)) {
+    console.error(`There is no night ${nightId} in ${runsDir}.`);
+    process.exit(1);
+  }
+
+  const { chainWords, verifyChain } = await import("./log.js");
+  const chain = verifyChain(eventsFile);
+  console.log(`${nightId}: ${chainWords(chain)}`);
+  if (!chain.ok) {
+    process.exit(2);
+  }
+}
+
+async function runPlugCommand(args: string[]) {
+  const { runPlug } = await import("./plug.js");
+  const result = await runPlug({
+    byHand: has(args, "--by-hand"),
+    real: has(args, "--real"),
+    dir: option(args, "--dir"),
+    setupMs: option(args, "--setup-ms") ? Number(option(args, "--setup-ms")) : undefined,
+  });
+
+  if (result.repeated.length > 0) {
+    process.exit(1);
+  }
+}
+
+async function runNoteCommand(args: string[]) {
+  const kind = args[1];
+  const message = args.slice(2).join(" ");
+  if (!kind || !message) {
+    console.error("A note needs its kind and its words: note <KIND> <message>");
+    process.exit(1);
+  }
+
+  const nightId = await getNightId(args);
+  if (!nightId) {
+    console.error("There is no night yet. Start one, or name one with --night <id>.");
+    process.exit(1);
+  }
+
+  const { openNightLog } = await import("./log.js");
+  const { runsDir } = await import("./paths.js");
+  const log = openNightLog(nightId, runsDir);
+  log.event(kind, null, null, message);
+}
+
+const COMMANDS: Command[] = [
+  {
+    name: "shift [--hours 6.5] [--mode fix|check]",
+    about: "run a night",
+    run: runShiftCommand,
+  },
+  {
+    name: "report [--night <id>]",
+    about: "the morning letter of a night",
+    run: runReportCommand,
+  },
+  {
+    name: "proof [--night <id>]",
+    about: "what a night's log proves: kills, restarts, and nothing done twice",
+    run: runProofCommand,
+  },
+  {
+    name: "verify [--night <id>]",
+    about: "check the hash chain of a night's log",
+    run: runVerifyCommand,
+  },
+  {
+    name: "plug [--by-hand] [--real] [--dir <dir>] [--setup-ms <n>]",
+    about: "pull the plug on a small night, twice, without keys or containers",
+    run: runPlugCommand,
+  },
+  {
+    name: "note <KIND> <message>",
+    about: "adds an event to the current night's log (the night runner uses it)",
+    run: runNoteCommand,
+  },
+];
 
 async function main() {
-  if (command === "replay") {
-    const { runReplay } = await import("./replay.js");
-    await runReplay();
-    return;
-  }
-  if (command === "shift") {
-    const hours = Number(arg("hours", "6.5"));
-    const mode = (arg("mode", "fix") as "check" | "fix") ?? "fix";
-    let onFailure;
-    if (mode === "fix") {
-      try {
-        const fixerModule = "./fixer.js"; // optional module: the shift still checks if fix mode is absent
-        const fixer: any = await import(fixerModule);
-        onFailure = fixer.tryFix;
-      } catch {
-        onFailure = undefined; // fix mode not built yet: the shift still checks
-      }
+  const args = process.argv.slice(2);
+  if (args.length === 0) {
+    for (const cmd of COMMANDS) {
+      console.log(`  ${cmd.name.padEnd(60)}${cmd.about}`);
     }
-    const r = await runShift({
-      hours, mode, onFailure,
-      // Tests shorten these; the night uses the defaults (look every 10 min, re-check after 2 h).
-      watchMinutes: Number(process.env.NIGHT_HIRE_WATCH_MIN) || undefined,
-      recheckHours: Number(process.env.NIGHT_HIRE_RECHECK_HOURS) || undefined,
-    });
-    console.log(`shift ${r.nightId}: ${r.checks} checks`);
     return;
   }
-  if (command === "note") {
-    // Append an event to the current night's log (used by the supervisor for RESTART and CHAOS notes).
-    const shift = loadJson(shiftStatePath(), null);
-    if (!shift) throw new Error("no shift in progress");
-    const kind = process.argv[3] ?? "NOTE";
-    const msg = process.argv.slice(4).join(" ");
-    openNightLog(shift.nightId, runsDir).event(kind, null, null, msg);
-    return;
+
+  const cmdName = args[0];
+  const command = COMMANDS.find((c) => c.name.split(" ")[0] === cmdName);
+
+  if (!command) {
+    for (const cmd of COMMANDS) {
+      console.log(`  ${cmd.name.padEnd(60)}${cmd.about}`);
+    }
+    process.exit(1);
   }
-  if (command === "report") {
-    const shift = loadJson(shiftStatePath(), null);
-    const nightId = arg("night") ?? shift?.nightId;
-    if (!nightId) throw new Error("no night to report on");
-    const out = buildMorningReport({ nightId, runsDir, workDir });
-    console.log(out.markdown);
-    return;
+
+  try {
+    await command.run(args);
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : err);
+    process.exit(1);
   }
-  if (command === "verify") {
-    // Check the night's hash chain: every event in events.jsonl carries the SHA-256 of the line before it.
-    const shift = loadJson(shiftStatePath(), null);
-    const nightId = arg("night") ?? shift?.nightId;
-    if (!nightId) throw new Error("no night to verify");
-    const r = verifyChain(path.join(runsDir, nightId, "events.jsonl"));
-    console.log(r.ok ? `${nightId}: hash chain intact (${r.lines} events)` : `${nightId}: hash chain BROKEN at event ${r.brokenAt}`);
-    if (!r.ok) process.exitCode = 2;
-    return;
-  }
-  console.log("usage: tsx src/cli.ts shift [--hours 6.5] [--mode fix|check] | note <KIND> <message> | report [--night <id>] | verify [--night <id>] | replay");
 }
 
-main().catch((err) => {
-  console.error(err?.stack ?? err);
-  process.exit(1);
-});
+await main();

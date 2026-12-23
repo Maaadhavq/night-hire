@@ -162,3 +162,6 @@ dist/
 
 # Night logs in runs/ are evidence: keep them in git
 !runs/**/*.log
+
+# Tirion's session logs show how the code was built: keep them in git
+!docs/tirion-sessions/**/*.log

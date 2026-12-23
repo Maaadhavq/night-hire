@@ -1,186 +1,272 @@
-// Omega tools for one New Hire check: clone -> read -> plan -> attempt -> diagnose.
-// Every tool is idempotent (a re-run after a kill gives the same outcome) and logs what it did.
+// The five idempotent Omega tools for one repository check: clone, read, plan, attempt and diagnose.
 import fs from "node:fs";
-import { GIT } from "./bins.js";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
-import { tool, runAgent } from "@future-agi/omega-core";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { tool } from "@future-agi/omega-core";
+import { GIT } from "./bins.js";
+import { diagnose, noInstructions } from "./diagnose.js";
+import { askMentor } from "./mentor.js";
 import { workDir } from "./paths.js";
-import { extractSetupScript, toShellScript } from "./readme.js";
-import { runInContainer, type RunOpts, type RunResult } from "./podman.js";
-import { diagnose } from "./diagnose.js";
-import { makeModel } from "./models.js";
+import { README_NAMES, ENV_EXAMPLES, langOf, planSteps, planScript } from "./plan.js";
+import { outcome, runInContainer, type RunOpts, type RunResult } from "./podman.js";
+import { postgresFor } from "./readme.js";
+
+export * from "./plan.js";
+export * from "./mentor.js";
 
 export type EventFn = (kind: string, repo: string | null, step: string | null, msg: string, data?: unknown) => void;
 
 export interface ToolDeps {
   event: EventFn;
-  /** Runs the setup script in a fresh container (replaced by a fake in tests and the replay). */
   run?: (opts: RunOpts) => Promise<RunResult>;
-  /** Asks the Mentor agent about an error no rule matched; returns one line or null. */
   mentor?: (repo: string, tails: string) => Promise<string | null>;
-  /** Seconds one setup attempt may take. */
   attemptTimeoutSec?: number;
 }
 
-/** All tool inputs are strings: values travel between workflow steps through `{{...}}` templates. */
-const strings = (...keys: string[]) => ({
-  type: "object",
-  properties: Object.fromEntries(keys.map((k) => [k, { type: "string" }])),
-  required: keys,
-  additionalProperties: true,
-});
+export const ATTEMPT_SEC = 1800;
 
-const README_NAMES = ["README.md", "readme.md", "Readme.md", "README.rst", "README.txt", "README"];
+const CLONE_TIMEOUT_MS = 5 * 60_000;
+const execFileAsync = promisify(execFile);
 
-/** The Mentor: an Omega agent on Gemma 4 (Google free tier) with the local Ollama model as fallback. */
-/** The Mentor's one answer line (`cause: ...; fix: doc|code|needs-you|infra`), with any thinking out loud dropped. */
-export function mentorAnswer(raw: string): string | null {
-  const text = raw.replace(/<thought>[\s\S]*?(<\/thought>|$)/gi, "");
-  const line = text
-    .split("\n")
-    .map((l) => l.trim().replace(/^[`*]+|[`*]+$/g, ""))
-    .find((l) => /cause:\s*.+;\s*fix:\s*(doc|code|needs-you|infra)/i.test(l));
-  return line ? line.slice(0, 200) : null;
+function strSchema(keys: string[]) {
+  const properties: Record<string, { type: "string" }> = {};
+  for (const key of keys) properties[key] = { type: "string" };
+  return { type: "object", properties, required: keys, additionalProperties: true };
 }
 
-export async function askMentor(repo: string, tails: string): Promise<string | null> {
+function makeTool(name: string, description: string, keys: string[], execute: (input: Record<string, string>) => Promise<Record<string, string>>) {
+  return tool({
+    name,
+    description,
+    inputSchema: strSchema(keys),
+    annotations: { idempotent: true },
+    execute,
+  } as any);
+}
+
+function dbNote(database?: RunResult["database"]): string {
+  if (database === "ready") return " (with an empty PostgreSQL)";
+  if (database === "failed") return " (PostgreSQL did not start: the crew's problem)";
+  return "";
+}
+
+export function attemptWords(r: RunResult): string {
+  const res = outcome(r);
+  if (res.interactive) return "passed (the app started and waited for keyboard input)";
+  let base: string;
+  if (res.ok) {
+    base = r.ready?.startsWith("the app answered") ? `passed, ${r.ready}` : "passed";
+  } else if (r.timedOut) {
+    base = "timed out";
+  } else {
+    base = `failed at step ${r.lastStep} (exit ${r.exitCode})`;
+  }
+  return base + dbNote(r.database);
+}
+
+function errStderr(err: unknown): string {
+  if (err && typeof err === "object" && "stderr" in err) {
+    return String((err as { stderr: unknown }).stderr);
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+
+async function readSha(dir: string): Promise<string> {
+  if (!fs.existsSync(path.join(dir, ".git"))) return "local";
   try {
-    const provider = makeModel();
-    const out: any = await runAgent(
-      {
-        name: "Mentor",
-        instructions:
-          "You help a new developer whose setup of a repository failed. You see only the end of the setup log. " +
-          "Reply with exactly one line: `cause: <a few plain words>; fix: doc|code|needs-you|infra`. " +
-          "Use infra for network or registry trouble, needs-you for missing secrets, databases or anything a person must decide.",
-        model: (provider as any).id,
-      } as any,
-      `Repository: ${repo}\nEnd of the setup log:\n${tails.slice(-3000)}`,
-      { providers: [provider], providerDefaults: false } as any,
-    );
-    return mentorAnswer(String(out?.content ?? out?.text ?? "")); // anything else is noise: the rules' diagnosis stands
+    const { stdout } = await execFileAsync(GIT, ["-C", dir, "rev-parse", "--short", "HEAD"]);
+    return stdout.trim() || "local";
   } catch {
-    return null; // a model outage never stops the night: the rule-based diagnosis stands
+    // Missing git metadata or unreachable git binary means we treat the copy as local.
+    return "local";
   }
 }
 
-export function makeTools(deps: ToolDeps) {
-  const run = deps.run ?? runInContainer;
-  const ev = deps.event;
+function readFirst(dir: string, names: string[]): { name: string; text: string } | null {
+  for (const name of names) {
+    const full = path.join(dir, name);
+    if (fs.existsSync(full)) return { name, text: fs.readFileSync(full, "utf8") };
+  }
+  return null;
+}
 
-  const cloneRepo = tool({
-    name: "clone_repo",
-    description: "Fresh shallow clone of the target repository into the night's work folder.",
-    inputSchema: strings("owner", "repo", "runId"),
-    annotations: { idempotent: true }, // Omega re-runs a step cut off by a kill only if it is idempotent
-    execute: async (input: any) => {
-      const dest = path.join(workDir, "clones", input.runId);
-      fs.rmSync(dest, { recursive: true, force: true }); // a re-run after a kill starts clean
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      if (String(input.repo).startsWith("file://")) {
-        fs.cpSync(String(input.repo).slice("file://".length), dest, { recursive: true });
+function cloneRepoTool(event: EventFn) {
+  return makeTool(
+    "clone_repo",
+    "Clone a repository (or copy a file:// directory) into the work directory.",
+    ["owner", "repo", "runId"],
+    async ({ owner, repo, runId }) => {
+      const dir = path.join(workDir, "clones", runId);
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.mkdirSync(path.dirname(dir), { recursive: true });
+      if (repo.startsWith("file://")) {
+        fs.cpSync(repo.slice("file://".length), dir, { recursive: true });
       } else {
-        const r = spawnSync(GIT, ["clone", "--depth", "1", `https://github.com/${input.owner}/${input.repo}`, dest], {
-          encoding: "utf8",
-          timeout: 300_000,
-        });
-        if (r.status !== 0) throw new Error(`git clone failed: ${(r.stderr || "").slice(-300)}`);
+        try {
+          await execFileAsync(GIT, ["clone", "--depth", "1", `https://github.com/${owner}/${repo}`, dir], {
+            timeout: CLONE_TIMEOUT_MS,
+          });
+        } catch (err) {
+          throw new Error(`git clone failed: ${errStderr(err).slice(-300)}`);
+        }
       }
-      const sha = spawnSync(GIT, ["-C", dest, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).stdout?.trim() || "local";
-      ev("STEP", input.repo, "1/5", `clone: ${sha}`);
-      return { dir: dest, sha };
+      const sha = await readSha(dir);
+      event("STEP", repo, "1/5", `clone: ${sha}`);
+      return { dir, sha };
     },
-  } as any);
+  );
+}
 
-  const readReadme = tool({
-    name: "read_readme",
-    description: "Reads the README (all a new hire gets) and the list of top-level files.",
-    inputSchema: strings("dir", "repo"),
-    annotations: { idempotent: true, readOnly: true }, // Omega reads these from annotations
-    execute: async (input: any) => {
-      const files = fs.readdirSync(input.dir);
-      const name = README_NAMES.find((n) => files.includes(n));
-      const readme = name ? fs.readFileSync(path.join(input.dir, name), "utf8") : "";
-      ev("STEP", input.repo, "2/5", `read: ${name ?? "no README"} (${readme.length} chars)`);
-      return { readme, files: files.join(",") };
-    },
-  } as any);
-
-  const planScript = tool({
-    name: "plan_script",
-    description: "Turns the README into an explicit setup script, exactly as a newcomer would follow it.",
-    inputSchema: strings("readme", "files", "repo"),
-    annotations: { idempotent: true }, // Omega re-runs a step cut off by a kill only if it is idempotent
-    execute: async (input: any) => {
-      const { steps, findings } = extractSetupScript(String(input.readme));
-      const files = String(input.files).split(",");
-      // A README with no setup steps: the new hire still tries the obvious install, marked as inferred.
-      if (steps.length === 0 && files.includes("requirements.txt")) {
-        steps.push({ n: 1, command: "pip install -r requirements.txt", source: "inferred", kind: "setup" } as any);
-      } else if (steps.length === 0 && files.includes("package.json")) {
-        steps.push({ n: 1, command: "npm install", source: "inferred", kind: "setup" } as any);
+function readReadmeTool(event: EventFn) {
+  return makeTool(
+    "read_readme",
+    "Read the README, list top-level files, and detect whether PostgreSQL is requested.",
+    ["dir", "repo"],
+    async ({ dir, repo }) => {
+      const found = readFirst(dir, README_NAMES);
+      const readme = found?.text ?? "";
+      const envFile = readFirst(dir, ENV_EXAMPLES);
+      const database = postgresFor(readme, envFile?.text ?? "");
+      const files = fs.readdirSync(dir).sort().join(",");
+      const hasReadme = readme.trim().length > 0 ? "true" : "false";
+      let msg = found ? `read: ${found.name} (${readme.length} chars)` : "read: no README (0 chars)";
+      if (database) {
+        const dbName = database.split("/")[1] || database;
+        msg += `; it asks for PostgreSQL (database ${dbName})`;
       }
-      const script = toShellScript(steps);
-      const kinds = findings.map((f: any) => f.kind).join(",");
-      ev("STEP", input.repo, "3/5", `plan: ${steps.length} steps${kinds ? `; findings: ${kinds}` : ""}`, {
-        steps: steps.map((s: any) => `${s.n}. ${s.command}`),
-      });
-      return { script, stepCount: String(steps.length), findings: kinds, stepsText: steps.map((s: any) => s.command).join("\n") };
+      event("STEP", repo, "2/5", msg);
+      return { readme, files, database, hasReadme };
     },
-  } as any);
+  );
+}
 
-  const attemptSetup = tool({
-    name: "attempt_setup",
-    description: "Runs the setup script in a brand-new container with only the fresh clone mounted.",
-    inputSchema: strings("dir", "image", "runId", "script", "repo"),
-    annotations: { idempotent: true }, // Omega re-runs a step cut off by a kill only if it is idempotent
-    execute: async (input: any) => {
-      const r = await run({
-        image: input.image,
-        runId: input.runId,
-        repoDir: input.dir,
-        script: input.script,
-        timeoutSec: deps.attemptTimeoutSec ?? 1200,
-      });
-      // An interactive app that printed its prompt and then met the end of input started fine: the new hire simply
-      // has no keyboard (Python's input() raises EOFError when stdin is closed).
-      const interactive = r.exitCode !== 0 && !r.timedOut && /EOFError: EOF when reading a line/.test(`${r.stdoutTail}\n${r.stderrTail}`);
-      const ok = (r.exitCode === 0 && !r.timedOut) || interactive;
-      ev("STEP", input.repo, "4/5", `attempt on ${String(input.image).split("/").pop()}: ${interactive ? "passed (the app started and waited for keyboard input)" : ok ? "passed" : r.timedOut ? "timed out" : `failed at step ${r.lastStep} (exit ${r.exitCode})`} in ${Math.round(r.durationMs / 1000)} s`);
+function planScriptTool(event: EventFn) {
+  return makeTool(
+    "plan_script",
+    "Extract setup steps from the README and build the shell script to run.",
+    ["readme", "files", "image", "repo"],
+    async ({ readme, files, image, repo }) => {
+      const fileList = files ? files.split(",").filter(Boolean) : [];
+      const plan = planSteps(readme, fileList, langOf(image));
+      const script = planScript(plan);
+      const stepCount = String(plan.steps.length);
+      const findings = plan.findings.map((f) => f.kind).join(",");
+      const stepsText = plan.steps.map((s) => s.command).join("\n");
+      let msg = `plan: ${plan.steps.length} steps`;
+      if (plan.prereqs.length > 0) msg += `, after ${plan.prereqs.join(" and ")}`;
+      if (findings) msg += `; findings: ${findings}`;
+      event("STEP", repo, "3/5", msg, { steps: plan.steps.map((s) => `${s.n}. ${s.command}`) });
+      return { script, stepCount, findings, stepsText };
+    },
+  );
+}
+
+function attemptSetupTool(event: EventFn, run: (opts: RunOpts) => Promise<RunResult>, timeoutSec: number) {
+  return makeTool(
+    "attempt_setup",
+    "Run the planned setup script inside a clean container.",
+    ["dir", "image", "runId", "script", "stepCount", "database", "repo"],
+    async ({ dir, image, runId, script, stepCount, database, repo }) => {
+      if (stepCount === "0") {
+        event("STEP", repo, "4/5", "attempt: nothing to run, the README gives no commands");
+        return {
+          exitCode: "0",
+          timedOut: "false",
+          durationMs: "0",
+          failedStep: "0",
+          stdoutTail: "",
+          stderrTail: "",
+          errors: "",
+          ready: "",
+          database: "",
+        };
+      }
+      const res = await run({ image, runId, repoDir: dir, script, timeoutSec, database });
+      const out = outcome(res);
+      const shortImage = image.split("/").pop() ?? image;
+      const secs = Math.round(res.durationMs / 1000);
+      event("STEP", repo, "4/5", `attempt on ${shortImage}: ${attemptWords(res)} in ${secs} s`);
       return {
-        exitCode: interactive ? "0" : String(r.exitCode),
-        timedOut: String(r.timedOut),
-        durationMs: String(r.durationMs),
-        failedStep: String(r.lastStep),
-        stdoutTail: r.stdoutTail,
-        stderrTail: r.stderrTail,
+        exitCode: out.interactive ? "0" : String(res.exitCode ?? ""),
+        timedOut: String(res.timedOut),
+        durationMs: String(res.durationMs),
+        failedStep: String(res.lastStep),
+        stdoutTail: res.stdoutTail,
+        stderrTail: res.stderrTail,
+        errors: res.errors ?? "",
+        ready: res.ready ?? "",
+        database: res.database ?? "",
       };
     },
-  } as any);
+  );
+}
 
-  const diagnoseFailure = tool({
-    name: "diagnose_failure",
-    description: "The Mentor: rule table first, the Mentor agent only when no rule matches.",
-    inputSchema: strings("repo", "exitCode", "timedOut", "failedStep", "stdoutTail", "stderrTail", "findings"),
-    annotations: { idempotent: true }, // Omega re-runs a step cut off by a kill only if it is idempotent
-    execute: async (input: any) => {
-      if (input.exitCode === "0" && input.timedOut !== "true") {
-        ev("STEP", input.repo, "5/5", "diagnose: nothing to diagnose, setup passed");
-        return { status: "pass", cause: "none", fixKind: "none", fingerprint: "", confident: "true", summary: "A new hire could set it up." };
+function diagnoseFailureTool(event: EventFn, mentor: (repo: string, tails: string) => Promise<string | null>) {
+  return makeTool(
+    "diagnose_failure",
+    "Classify the outcome of the setup attempt and ask the Mentor when unknown.",
+    ["repo", "exitCode", "timedOut", "failedStep", "stdoutTail", "stderrTail", "errors", "findings", "hasReadme"],
+    async ({ repo, exitCode, timedOut, failedStep, stdoutTail, stderrTail, errors, findings, hasReadme }): Promise<Record<string, string>> => {
+      const passed = exitCode === "0" && timedOut !== "true";
+      const findingList = findings ? findings.split(",").filter(Boolean) : [];
+      if (passed && findingList.includes("no-setup-steps")) {
+        const d = noInstructions(repo, hasReadme !== "false");
+        event("STEP", repo, "5/5", `diagnose: ${d.cause} (${d.fixKind})`);
+        return {
+          status: "fail",
+          failedStep: "0",
+          cause: d.cause,
+          fixKind: d.fixKind,
+          fingerprint: d.fingerprint,
+          confident: String(d.confident),
+          summary: d.summary,
+          mentor: "",
+        };
       }
-      const findings = String(input.findings || "").split(",").filter(Boolean);
-      const stderr = input.timedOut === "true" ? `${input.stderrTail}\nport never opened (timed out)` : input.stderrTail;
-      const d = diagnose({ repo: input.repo, step: String(input.failedStep), stdoutTail: input.stdoutTail, stderrTail: stderr, findings });
+      if (passed) {
+        event("STEP", repo, "5/5", "diagnose: nothing to diagnose, setup passed");
+        return {
+          status: "pass",
+          cause: "none",
+          fixKind: "none",
+          fingerprint: "",
+          confident: "true",
+          summary: "A new hire could set it up.",
+        };
+      }
+      const isTimedOut = timedOut === "true" || exitCode === "124";
+      const d = diagnose({ repo, step: failedStep, stdoutTail, stderrTail, errors, timedOut: isTimedOut, findings: findingList });
       let mentorNote = "";
       if (d.cause === "unknown") {
-        const note = await (deps.mentor ?? askMentor)(input.repo, `${input.stdoutTail}\n${stderr}`);
-        if (note) mentorNote = note;
+        const tails = [stdoutTail, stderrTail, errors].filter(Boolean).join("\n");
+        mentorNote = (await mentor(repo, tails)) ?? "";
       }
-      ev("STEP", input.repo, "5/5", `diagnose: ${d.cause} (${d.fixKind})${mentorNote ? `; Mentor: ${mentorNote}` : ""}`);
-      return { status: "fail", failedStep: String(input.failedStep), ...d, confident: String(d.confident), mentor: mentorNote };
+      const msg = mentorNote ? `diagnose: ${d.cause} (${d.fixKind}); Mentor: ${mentorNote}` : `diagnose: ${d.cause} (${d.fixKind})`;
+      event("STEP", repo, "5/5", msg);
+      return {
+        status: "fail",
+        failedStep,
+        cause: d.cause,
+        fixKind: d.fixKind,
+        fingerprint: d.fingerprint,
+        confident: String(d.confident),
+        summary: d.summary,
+        mentor: mentorNote,
+      };
     },
-  } as any);
+  );
+}
 
-  return [cloneRepo, readReadme, planScript, attemptSetup, diagnoseFailure];
+export function makeTools(deps: ToolDeps): unknown[] {
+  const run = deps.run ?? runInContainer;
+  const mentor = deps.mentor ?? askMentor;
+  const timeoutSec = deps.attemptTimeoutSec ?? ATTEMPT_SEC;
+  return [
+    cloneRepoTool(deps.event),
+    readReadmeTool(deps.event),
+    planScriptTool(deps.event),
+    attemptSetupTool(deps.event, run, timeoutSec),
+    diagnoseFailureTool(deps.event, mentor),
+  ];
 }

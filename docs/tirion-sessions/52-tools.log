@@ -1,0 +1,32 @@
+===== 2026-12-23T09:22:34.712Z gemini-4-helium
+----- to Tirion
+Write `src/tools.ts` again: the five Omega tools of one check, clone, read, plan, attempt and diagnose. Every tool can run again after a kill with the same outcome, and logs one line. The planned kills, the morning letter and the proof read these lines, so their words must stay exactly as given here.
+Read `src/plan.ts`, `src/mentor.ts`, `src/diagnose.ts`, `src/podman.ts` (`outcome`, `RunOpts`, `RunResult`) and `tests/tools.test.ts`.
+
+## Exports
+
+- Everything from `src/plan.ts` and `src/mentor.ts` (`export * from`): others import it from here.
+- `type EventFn = (kind: string, repo: string | null, step: string | null, msg: string, data?: unknown) => void`
+- `interface ToolDeps { event: EventFn; run?: (opts: RunOpts) => Promise<RunResult>; mentor?: (repo: string, tails: string) => Promise<string | null>; attemptTimeoutSec?: number }`. `run` is `runInContainer` unless given, `mentor` is `askMentor`.
+- `ATTEMPT_SEC = 1800`: seconds one setup may take, from the first install to the running app.
+- `attemptWords(r: RunResult): string`: the attempt in plain words, see `attempt` below. `outcome(r)` says whether it is ok, or an app that only waited for the keyboard.
+- `makeTools(deps): unknown[]`: the five tools, in order.
+
+A tool is `tool({ name, description, inputSchema, annotations: { idempotent: true }, execute })` from `@future-agi/omega-core` (cast its argument to `any`). Without `idempotent`, Omega does not run a step again that a kill cut off. Inputs and outputs are strings, because they travel through `{{…}}` templates; a helper makes the input schema:
+an object with these string properties, all required, others allowed. One function per tool keeps them short.
+
+| Tool | Input | What it does | It logs `STEP`, step, message |
+| --- | --- | --- | --- |
+| `clone_repo` | owner, repo, runId | Deletes `<workDir>/clones/<runId>`, then `git clone --depth 1 https://github.com/<owner>/<repo>` into it (`GIT`, 5 minutes); a repo that begins with `file://` is copied. A failed clone throws `git clone failed: <last 300 characters of stderr>`. Returns `dir` and `sha` (short; "local" without git) | `1/5`, `clone: <sha>` |
+| `read_readme` | dir, repo | The first of `README_NAMES`, or "". `postgresFor(readme, <text of the first of ENV_EXAMPLES, or "">)` says which PostgreSQL the README asks for, as "user/database"; nothing else from the example file may be returned. Returns `readme`, `files` (top-level names, joined with commas), `database`, `hasReadme` ("true" or "false": is there any text) | `2/5`, `read: README.md (120 chars)`, or `read: no README (0 chars)`; with a database `; it asks for PostgreSQL (database shop)` after it |
+| `plan_script` | readme, files, image, repo | `planSteps` and `planScript`. Returns `script`, `stepCount`, `findings` (their kinds, joined with commas), `stepsText` (one command per line) | `3/5`, `plan: 2 steps`, then `, after pip install -q uv and pip install -q poetry` when there are prereqs (as they are, joined with " and "), then `; fi
+[… 16504 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_69d92a266365438a
+tool: write_file · src/tools.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/tools.test.ts tests/runner.test.ts tests/new-hire-cases.test.ts tests/kill-resume.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/tools.test.ts tests/runner.test.ts tests/new-hire-cases.test.ts tests/kill-resume.test.ts · failed: exit 2
+tool: apply_patch · src/tools.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/tools.test.ts tests/runner.test.ts tests/new-hire-cases.test.ts tests/kill-resume.test.ts
+Done. `src/tools.ts` has been written, and both `npx tsc -p . --noEmit` and `node --import tsx --test tests/tools.test.ts tests/runner.test.ts tests/new-hire-cases.test.ts tests/kill-resume.test.ts` passed (13/13).
+tirion: completed in 57s · 4 tool calls · 1 file · gemini-4-helium · 70,354 input and 11,214 output tokens · $0.15 · session sess_69d92a266365438a

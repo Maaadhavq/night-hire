@@ -1,0 +1,63 @@
+tirion: session sess_9edf66a90ce53998
+tool: list_dir · src
+tool: read_slice · src/paths.ts
+tool: list_dir · node_modules/@future-agi/omega-core/dist
+tool: list_dir · node_modules/@future-agi/omega-core/dist
+tool: grep · defineWorkflow
+tool: grep · defineWorkflow
+tool: grep · defineWorkflow
+tool: read_slice · src/tools.ts
+tool: read_slice · src/tools.ts · failed: path does not exist or is inaccessible: src/tools.ts (did you mean: src/models.ts, src/cli.ts, src/log.ts?)
+tool: list_dir · src
+tool: read_slice · src/worker.ts
+tool: read_slice · src/podman.ts
+tool: read_slice · src/readme.ts
+tool: read_slice · src/state.ts
+tool: read_slice · src/log.ts
+tool: read_slice · src/diagnose.ts
+tool: write_file · src/workflow.ts
+tool: write_file · src/tools.ts
+tool: write_file · src/runner.ts
+tool: write_file · src/shift.ts
+tool: write_file · src/cli.ts
+tool: write_file · src/cli.ts · failed: expected_sha256 not provided and no read_slice snapshot found; call read_slice first for write_file
+tool: read_slice · src/cli.ts
+tool: apply_patch · src/cli.ts
+tool: shell · npx tsc -p . --noEmit
+tool: shell · npx tsc -p . --noEmit · failed: exit 2
+tool: read_slice · node_modules/@future-agi/omega-core/dist/framework.d.ts
+tool: apply_patch · src/workflow.ts
+tool: read_slice · node_modules/@future-agi/omega-core/dist/framework.d.ts
+tirion: provider retry 1 · rate limited · retrying in 7s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: grep · function tool\(
+tool: grep · function tool\(
+tool: read_slice · node_modules/@future-agi/omega-core/dist/framework.d.ts
+tool: grep · export function tool
+tool: grep · export function tool
+tool: read_slice · node_modules/@future-agi/omega-core/dist/framework.d.ts
+tool: grep · export function tool\(
+tool: grep · export function tool\(
+tool: read_slice · node_modules/@future-agi/omega-core/dist/framework.d.ts
+tirion: provider retry 1 · rate limited · retrying in 13s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: grep · export function tool
+tool: read_slice · node_modules/@future-agi/omega-core/dist/framework.d.ts
+tool: grep · export function tool
+tool: grep · export function tool
+tool: apply_patch · src/tools.ts
+tool: apply_patch · src/runner.ts
+tool: apply_patch · src/shift.ts
+tool: apply_patch · src/cli.ts
+tirion: provider retry 1 · rate limited · retrying in 47s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: apply_patch · src/workflow.ts
+tool: shell · npx tsc -p . --noEmit
+tool: shell · npx tsc -p . --noEmit · failed: exit 2
+tool: read_slice · node_modules/@future-agi/omega-core/dist/framework.d.ts
+tool: read_slice · node_modules/@future-agi/omega-core/dist/framework.d.ts
+tool: grep · export function tool\(
+tool: grep · export function tool\(
+tool: read_slice · node_modules/@future-agi/omega-core/dist/framework.js
+tool: apply_patch · src/tools.ts
+tirion: provider retry 1 · rate limited · retrying in 21s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tirion: failed after 8m 20s · 51 tool calls · 2 failed · 14 files · gemini-3.1-flash-lite · 1,559,921 input and 8,900 output tokens · $0.00 · session sess_9edf66a90ce53998
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.1-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 59.690208308s.; the exhausted quota counts input tokens, with a stated limit of 250000. Every request carries tool schemas, instructions, and any AGENTS.md ahead of your prompt — Tirion budgets 12000 tokens for that framing alone — so if one request exceeds the limit, waiting cannot clear it and a model with a larger token quota is the fix
+  next: wait 1m 00s, then retry it in the session with `tirion --resume sess_9edf66a90ce53998`

@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
+import { tirionArgs } from "./fix/tirion-args.js";
 import {
   SubagentSupervisor,
   FileSubagentSessionStore,
@@ -14,6 +15,8 @@ export interface RunTirionFixOptions {
   timeoutSec: number;
   model: string;
   command?: string;
+  /** Continue this Tirion session instead of starting a new one (after a per-minute limit, for example). */
+  resume?: string;
 }
 
 export interface RunTirionFixResult {
@@ -24,7 +27,7 @@ export interface RunTirionFixResult {
 }
 
 export async function runTirionFix(options: RunTirionFixOptions): Promise<RunTirionFixResult> {
-  const { worktreeDir, task, timeoutSec, model, command = "tirion" } = options;
+  const { worktreeDir, task, timeoutSec, command = "tirion" } = options;
   const lockPath = path.join(worktreeDir, ".night-hire-task.lock");
 
   // Set OMEGA_HOME if not set so store key can be created in temp/writable dir
@@ -64,16 +67,7 @@ export async function runTirionFix(options: RunTirionFixOptions): Promise<RunTir
     const sandbox = new LocalSandbox(worktreeDir);
 
     let cmdExec = command;
-    let cmdArgs: string[] = [
-      "--mode", "build",
-      "--prompt", task,
-      "--prompt-permission-mode", "fail-on-ask",
-      "--build-provider-profile", "google",
-      "--build-base-model", model,
-      "--reasoning-effort", "low",
-      "--no-subagents",
-      "-C", worktreeDir
-    ];
+    let cmdArgs = tirionArgs(options);
 
     if (command !== "tirion" && command.includes(" ")) {
       const parts = command.split(" ");
