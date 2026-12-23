@@ -118,7 +118,7 @@ Linux or WSL 2, Node 22.18 or newer, rootless podman, bubblewrap and the Tirion 
 
 ```bash
 npm ci
-npm test                             # 329 tests, no keys and no internet needed
+npm test                             # 330 tests, no keys and no internet needed
 $EDITOR config/targets.json          # your projects
 bin/night-run.sh 6.5 --chaos 3       # a whole night, with three planned kills; it goes on when the terminal closes
 npx tsx src/cli.ts report            # the letter so far

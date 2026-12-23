@@ -6,31 +6,21 @@ last night I had 117 first days at work, in 15 projects of yours. Each one on an
 
 **Can a stranger run it today? 7 yes · 4 fixed tonight · 0 need you · 4 waiting for Tirion**
 
-### Ready for your review (10)
+### Ready for your review (4)
 I got stuck here. Tirion changed the project on a branch, and brand-new new hires tried again. Nothing is merged: that is your call.
 
 - **beacon** [#1](https://github.com/Maaadhavq/beacon/pull/1): raise pydantic from 2.10.4 to 2.12.0, change pandas to `pandas>=2.0.0,<3.0.0`, change numpy to numpy>=2.1.0. New hires got through on Python 3.12, 3.13, 3.14; SonarQube passed.
-- **beacon** [#1](https://github.com/Maaadhavq/beacon/pull/1): raise pydantic from 2.10.4 to 2.12.0, change pandas to `pandas>=2.0.0,<3.0.0`, change numpy to numpy>=2.1.0. New hires got through on Python 3.12, 3.13, 3.14; SonarQube passed.
-- **beacon** [#1](https://github.com/Maaadhavq/beacon/pull/1): raise pydantic from 2.10.4 to 2.12.0, change pandas to `pandas>=2.0.0,<3.0.0`, change numpy to numpy>=2.1.0. New hires got through on Python 3.12, 3.13, 3.14; SonarQube passed.
-- **employee-management-api** [#1](https://github.com/Maaadhavq/employee-management-api/pull/1): raise pydantic from 2.10.4 to 2.12.0, add psycopg[binary]>=3.0.0. New hires got through on Python 3.12, 3.13, 3.14; SonarQube passed.
-- **employee-management-api** [#1](https://github.com/Maaadhavq/employee-management-api/pull/1): raise pydantic from 2.10.4 to 2.12.0, add psycopg[binary]>=3.0.0. New hires got through on Python 3.12, 3.13, 3.14; SonarQube passed.
 - **employee-management-api** [#1](https://github.com/Maaadhavq/employee-management-api/pull/1): raise pydantic from 2.10.4 to 2.12.0, add psycopg[binary]>=3.0.0. New hires got through on Python 3.12, 3.13, 3.14; SonarQube passed.
 - **inventory-management-api** [#1](https://github.com/Maaadhavq/inventory-management-api/pull/1): raise psycopg2-binary from 2.9.10 to 2.9.11, raise pydantic from 2.10.4 to 2.12.0. New hires got through on Python 3.12, 3.13, 3.14; SonarQube passed.
 - **sensor-data-pipeline** [#1](https://github.com/Maaadhavq/sensor-data-pipeline/pull/1): raise pydantic from 2.10.4 to 2.12.0, add pydantic-core==2.41.1, add psycopg[binary]. New hires got through on Python 3.12, 3.13, 3.14; SonarQube passed.
-- **sensor-data-pipeline** [#1](https://github.com/Maaadhavq/sensor-data-pipeline/pull/1): raise pydantic from 2.10.4 to 2.12.0, add pydantic-core==2.41.1, add psycopg[binary]. New hires got through on Python 3.12, 3.13, 3.14; SonarQube passed.
-- **sensor-data-pipeline** [#1](https://github.com/Maaadhavq/sensor-data-pipeline/pull/1): raise pydantic from 2.10.4 to 2.12.0, add pydantic-core==2.41.1, add psycopg[binary]. New hires got through on Python 3.12, 3.13, 3.14; SonarQube passed.
 
-### Waiting for Tirion (8)
+### Waiting for Tirion (4)
 Nothing for you to do.
 
 - **code-Tracker**: The project has no README, so a newcomer has to guess how to run it (Node 22). Tirion takes it as soon as it has free quota again.
 - **got-quiz-app**: The README never says how to install or run the project (Node 22). Tirion takes it as soon as it has free quota again.
-- **mandate-retry-sequencer**: Setup needs the system library `libgomp.so.1`, which a clean machine doesn't have (Python 3.12). Tirion takes it as soon as it has free quota again.
-- **mandate-retry-sequencer**: Setup needs the system library `libgomp.so.1`, which a clean machine doesn't have (Python 3.13). Tirion takes it as soon as it has free quota again.
-- **mandate-retry-sequencer**: Setup needs the system library `libgomp.so.1`, which a clean machine doesn't have (Python 3.14). Tirion takes it as soon as it has free quota again.
-- **PAD-peripheral-artery-disease-detection**: Setup needs the system library `libgomp.so.1`, which a clean machine doesn't have (Python 3.12). Tirion takes it as soon as it has free quota again.
-- **PAD-peripheral-artery-disease-detection**: Setup needs the system library `libgomp.so.1`, which a clean machine doesn't have (Python 3.13). Tirion takes it as soon as it has free quota again.
-- **PAD-peripheral-artery-disease-detection**: Setup needs the system library `libgomp.so.1`, which a clean machine doesn't have (Python 3.14). Tirion takes it as soon as it has free quota again.
+- **mandate-retry-sequencer**: Setup needs the system library `libgomp.so.1`, which a clean machine doesn't have (Python 3.12, 3.13, 3.14). Tirion takes it as soon as it has free quota again.
+- **PAD-peripheral-artery-disease-detection**: Setup needs the system library `libgomp.so.1`, which a clean machine doesn't have (Python 3.12, 3.13, 3.14). Tirion takes it as soon as it has free quota again.
 
 ### Works for a stranger (7)
 - csv-to-json-converter (Python 3.12, 3.13, 3.14)
@@ -63,4 +53,4 @@ Nothing for you to do.
 See you tonight,
 your new hire
 
-P.S. 10 of these pull requests share one line: raise pydantic from 2.10.4 to 2.12.0. If you start projects by copying an old one, fix that line there first.
+P.S. 4 of these pull requests share one line: raise pydantic from 2.10.4 to 2.12.0. If you start projects by copying an old one, fix that line there first.
