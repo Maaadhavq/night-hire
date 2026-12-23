@@ -4,7 +4,7 @@ import { workDir } from "../paths.js";
 import { loadJson, saveJson } from "../state.js";
 
 export function fixModels(): string[] {
-  const raw = process.env.NIGHT_HIRE_FIX_MODELS || "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3-flash-preview";
+  const raw = process.env.NIGHT_HIRE_FIX_MODELS || "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3-flash-preview,gemma-4-26b-a4b-it";
   return raw.split(",").map(s => s.trim()).filter(Boolean);
 }
 
