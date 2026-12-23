@@ -13,9 +13,9 @@ Count it yourself: `node docs/tirion-prompts/share.mjs` goes through every line 
 
 ```
 file                         Tirion  Claude Code  not stated
-all                            6808          634           0
+all                            6813          634           0
 
-Tirion wrote 91% of the 7442 lines of product code, at 1888cc4.
+Tirion wrote 91% of the 7447 lines of product code, at 0ebc74a.
 ```
 
 ## One task, one session, one commit
@@ -28,7 +28,7 @@ A task is a page of plain words and a few tests ([docs/tirion-prompts](tirion-pr
 4. Something fails: the same session hears what, and goes on. Still red after three rounds: a better model takes over in a new session. Still red after six: the script stops, and the task gets a hint.
 5. All green: a commit "Tirion: …" with the session's id and model, and the session's log in [docs/tirion-sessions](tirion-sessions).
 
-On 23 December Tirion built 45 parts this way, in 311 sessions: 25 were green at the first check, 11 after one red one, and 9 needed more, up to 8. Sessions by model: qwen3-8b-16k 236, gemini-3.5-flash-lite 37, gemini-3.1-flash-lite 12, gemini-4-hydrogen 7, gemma-4-26b-a4b-it 6, gemini-4-helium 5, gemini-3-flash-preview 3, gemma-4-31b-it 1, gemini-robotics-er-2-preview 1, gemini-3.5-flash 1, gemini-3.7-flash 1, gemini-3.6-flash 1.
+On 23 December Tirion built 46 parts this way, in 315 sessions: 25 were green at the first check, 12 after one red one, and 9 needed more, up to 8. Sessions by model: qwen3-8b-16k 240, gemini-3.5-flash-lite 37, gemini-3.1-flash-lite 12, gemini-4-hydrogen 7, gemma-4-26b-a4b-it 6, gemini-4-helium 5, gemini-3-flash-preview 3, gemma-4-31b-it 1, gemini-robotics-er-2-preview 1, gemini-3.5-flash 1, gemini-3.7-flash 1, gemini-3.6-flash 1.
 
 When the free Gemini requests of the day were used up, the last parts were built in **small sessions**: one file or one correction each, with [our own page of instructions](tirion-prompts/instructions.md) in place of Tirion's built-in ones and only the tools that step needs. That takes a request from about 20,000 tokens down to 4,000,
 so a whole file costs one request, and even a model of 8 billion parameters on the laptop can work with it. New files came from Gemini, whenever Google let a request through, and from Gemma 4. The model on the laptop can't find a mistake, but it can make a change that is spelled out: the review wrote down which lines to replace with which, and Tirion replaced them.
@@ -52,7 +52,8 @@ Then the pull request: SonarQube reads it, `build.mjs sonarqube` turns what it f
 | 23 Dec, 15:06 | All free Gemini requests of the day were used up again, with six parts to go. Tirion went on with Gemma 4 and with a model on the laptop, in small sessions. |
 | 23 Dec, 18:24 | [Pull request #5](https://github.com/Maaadhavq/night-hire/pull/5) with the rebuilt crew. SonarQube found 40 things and the gate was red. 7 were in Claude Code's scripts and tests; Tirion corrected the rest, one correction per session. At 19:08 the gate was green and nothing was open. |
 | 23 Dec, 18:43 | The first tickets, tried without publishing them. One change was no JavaScript any more, and the new hires could not notice: the setup never loads that file. So a change now has to stay code ([src/fix/parses.ts](../src/fix/parses.ts)), and a ticket needs a model that can work one out. |
-| 23 Dec, 19:02 | The rebuilt crew began a run of its own: three hours, two planned kills. [Its log](https://github.com/Maaadhavq/night-hire/tree/evidence/night-20261223-1902) is pushed every half hour. |
+| 23 Dec, 19:02 | The rebuilt crew began a run of its own. We stopped it after 20 minutes: a free model's limit was smaller than one request, and the crew kept waiting for it. Tirion corrected that ([task 59](tirion-prompts/59-tight-limit.md)). |
+| 23 Dec, 19:27 | The run began again with the correction: two and a half hours, two planned kills. [Its log](https://github.com/Maaadhavq/night-hire/tree/evidence/night-20261223-1927) is pushed every half hour. |
 
 ## What Tirion was good at, and what we had to learn
 
@@ -71,6 +72,8 @@ Then the pull request: SonarQube reads it, `build.mjs sonarqube` turns what it f
 **A review still finds things.** Green parts had mistakes that my tests had missed: a wait of "9h" was not taken for the quota of a day, because the example in the test says "14h". Each one became a new test first, then a task ("review of …").
 
 **One session per free model.** Four sessions on the same model stopped each other at its limit of tokens per minute, and every new start sends the whole context again. Now they take turns, and the hard parts go to the better models, which allow about 20 free requests a day.
+
+**Waiting does not always help.** One free model allowed 16,000 tokens a minute, and one request for a project was bigger. The crew waited 16 minutes for it and then told a person that Tirion had made no change. Tirion's own message had said it from the start: "waiting cannot clear it". Now such a model rests, and the next one goes on (task 59).
 
 **Tirion can work with very little.** Out of free requests, we gave each session one step, our own short instructions and only the tools that step needs. A model of 8 billion parameters on a laptop then changed the right line of a 180-line file in under two minutes. It can't find a mistake, but it can correct one that a review has named.
 

@@ -118,7 +118,7 @@ Linux or WSL 2, Node 22.18 or newer, rootless podman, bubblewrap and the Tirion 
 
 ```bash
 npm ci
-npm test                             # 330 tests, no keys and no internet needed
+npm test                             # 332 tests, no keys and no internet needed
 $EDITOR config/targets.json          # your projects
 bin/night-run.sh 6.5 --chaos 3       # a whole night, with three planned kills; it goes on when the terminal closes
 npx tsx src/cli.ts report            # the letter so far
@@ -140,7 +140,7 @@ documentation, and reviews.** Every task, the session that answered it and the c
 It was not like that from the beginning, and we say so: Tirion planned the crew and wrote its first version, then Claude Code
 rewrote large parts by hand. The six and a half hours in `runs/night-20261223-0204` ran on that version. On the last day Tirion
 built the product again from task files and tests, part by part, and SonarQube's findings went back to Tirion. The rebuilt crew
-started a run of its own at 19:02 that evening, three hours with two planned kills: [its log](https://github.com/Maaadhavq/night-hire/tree/evidence/night-20261223-1902).
+started a run of its own at 19:27 that evening, two and a half hours with two planned kills: [its log](https://github.com/Maaadhavq/night-hire/tree/evidence/night-20261223-1927).
 
 ### What SonarQube caught
 
