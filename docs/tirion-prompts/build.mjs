@@ -141,7 +141,8 @@ async function tirion(state, text) {
   const free = await myTurn(state.model);
   const began = Date.now();
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", "google",
-    "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "60", "-C", REPO], 2400,
+    "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "60",
+    ...["grep", "glob", "list_dir"].flatMap((t) => ["--deny-tool", t]), "-C", REPO], 2400, // the message holds all the files it needs
     (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, 200);
   free();
   const out = clean(r.out);
