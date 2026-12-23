@@ -13,6 +13,8 @@ const { jobIn, commitTurn } = await import("./helpers/job.js");
 const { loadRecord, saveRecord } = await import("../src/fix/records.js");
 const { guardFix } = await import("../src/fix/gatekeeper.js");
 const { handOver, tryAgain } = await import("../src/fix/handover.js");
+const { headSha } = await import("../src/fix/job.js");
+const { machine } = await import("../src/fix/task.js");
 
 const start = async (name: string, fp: string, requirements = "pydantic==2.10.4\n") => {
   const w = world(tmp, name, { "requirements.txt": requirements });
@@ -52,6 +54,33 @@ test("a README that leaves a new hire nothing to run can't be proven", async () 
   await commitTurn(job, 1);
   assert.deepEqual(guardFix(job), { next: "retry" });
   assert.match(job.state.redos[0].feedback, /no setup commands to run/);
+  assert.ok(job.state.redos[0].feedback.includes(machine(job.state.failure.image)), job.state.redos[0].feedback);
+});
+
+test("the project's README counts, whatever its name is", async () => {
+  const { w, job } = await start("lower", "d00000000008");
+  fs.renameSync(path.join(job.dir, "README.md"), path.join(job.dir, "Readme.md"));
+  await commitTurn(job, 1);
+  job.state.baseSha = headSha(job);
+  setFile(job.dir, "Readme.md", README.replace("pip install -r requirements.txt\n", ""));
+  await commitTurn(job, 2);
+  assert.deepEqual(guardFix(job), { next: "stop" });
+  assert.ok(w.events.some((e) => /^GUARD rejected d00000000008: .*step-removed \(.*pip install/.test(e)), w.events.join("\n"));
+});
+
+test("a line that switches a checker off goes back; taking one away is fine", async () => {
+  const { w, job } = await start("silence", "d00000000009");
+  setFile(job.dir, "requirements.txt", `pydantic==2.12.0  # NoQA ${"x".repeat(200)}\n`);
+  await commitTurn(job, 1);
+  assert.deepEqual(guardFix(job), { next: "retry" });
+  assert.match(job.state.redos[0].feedback, /pydantic==2\.12\.0 {2}# NoQA x+/);
+  assert.ok(w.events.some((e) => /^GUARD rejected d00000000009: it silences a check: pydantic==2\.12\.0 {2}# NoQA x{95}$/.test(e)), w.events.join("\n"));
+  const w2 = world(tmp, "unsilence", { "app.py": "import os  # noqa\n", "requirements.txt": "pydantic==2.10.4\n" });
+  const clean = await jobIn(w2, "d0000000000a");
+  setFile(clean.dir, "app.py", "import os\n");
+  setFile(clean.dir, "requirements.txt", "pydantic==2.12.0\n");
+  await commitTurn(clean, 1);
+  assert.deepEqual(guardFix(clean), { next: "go" });
 });
 
 test("two tries without progress, or five in all, and a person takes over", async () => {
