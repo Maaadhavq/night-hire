@@ -1,0 +1,85 @@
+===== 2026-12-23T08:07:01.114Z gemini-3.5-flash-lite
+----- to Tirion
+Build `src/fix/task.ts`: everything Tirion is told when it fixes a project at night. It only makes text. Read `src/fix/types.ts`, and in
+`src/tools.ts` only `langOf`.
+
+Exports:
+
+- `ADVICE: Record<string, string>`: one short piece of advice per cause the Mentor names. Write each as two or three plain sentences to a careful colleague:
+  - `no-wheel-for-python`: a pinned package has no ready-made build (wheel) for this Python version, so pip tries to compile it. Raise that pin, and only
+    the pins that must move with it, to the oldest release that supports this version (requirements*.txt, pyproject.toml, setup.py).
+  - `module-not-found`: the code imports a module that no dependency file lists. Add its package there, in that file's own style.
+  - `command-not-found`: say in the README, before the step that needs it, how to install or create it on Linux and macOS. A Windows-only command
+    (`py`, `venv\Scripts\activate`) stays, with the Linux and macOS form next to it.
+  - `missing-system-library`: add the command that installs it (Debian or Ubuntu: `sudo apt-get install -y ...`) to the README, before the step that needs it.
+  - `tests-fail`: the project installs, but its own test command fails on a clean machine, usually because a package without an upper limit moved to a new
+    major version. Give it a limit (`name>=2.0,<3`). Do not change code or tests.
+  - `no-setup-steps`: find out from the project's files how it is installed and started, then add a short Setup section to README.md (create the file if there
+    is none) with those commands in one fenced bash block, up to the command that starts it. At most one sentence about the project, and nothing that is not in the files.
+  - `port-never-opened`: the app never started listening. Make the README's run command work for a fresh clone; document any setting it needs, with a safe local default.
+- `shortName(image)`: the part after the last `/` (`python:3.14-slim`).
+- `pythonOf(image)`: `"3.14"` for a python image, undefined for others.
+- `machine(image)`: "a clean Debian machine with Python 3.14 and pip, and no Node", or "a clean Debian machine with Node 22 and npm, and no Python".
+- `fixTask(owner, r: CheckResult, errTail, feedback, facts: string[] = [])`: Tirion's task for a failed setup. Paragraphs, separated by one empty line; empty ones are left out:
+  1. Fix the repository owner/repo so a newcomer can set it up by following its README on a clean Linux machine.
+  2. A brand-new new hire followed the README on `machine(r.image)` and got stuck at setup step N. For `no-setup-steps`: "and found no commands to follow".
+  3. `Diagnosis: <cause>. <summary>`
+  4. the advice for the cause, or "Make the README's setup steps work as written."
+  5. the Mentor's note (`r.mentor`), if there is one
+  6. the facts: "Facts, checked just now: a; b. Use them."
+  7. "The end of the error output:" and `errTail`
+  8. `feedback`
+  9. the rules: make the smallest change that fixes it and nothing more (do not rais
+[… 9148 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_cccf99de0b254e9c
+tool: glob · src/fix/**/*
+tool: read_slice
+tool: read_slice
+tool: grep · machine
+tool: glob · docs/tirion-prompts/**/*
+tool: read_slice
+tirion: provider retry 1 · provider at capacity · retrying in 3s · UNAVAILABLE: [503] This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: grep · clean Debian machine
+tirion: provider retry 1 · rate limited · retrying in 8s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: read_slice
+tool: grep · ticketTask
+tool: grep · ticketTask
+tool: glob · tests/**/*
+tool: read_slice
+tool: grep · ticketTask
+tool: grep · ticket
+tool: read_slice
+tool: grep · fixTask
+tirion: provider retry 1 · server error · retrying in 0s · This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: grep · ticketTask|first ticket
+tirion: provider retry 1 · rate limited · retrying in 27s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tirion: failed after 2m 50s · 17 tool calls · 6 files · gemini-3.5-flash-lite · 465,199 input and 10,516 output tokens · $0.07 · session sess_cccf99de0b254e9c
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.5-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 59.800695721s.; the exhausted quota counts input tokens, with a stated limit of 250000. Every request carries tool schemas, instructions, and any AGENTS.md ahead of your prompt — Tirion budgets 12000 tokens for that framing alone — so if one request exceeds the limit, waiting cannot clear it and a model with a larger token quota is the fix
+  next: wait 1m 00s, then retry it in the session with `tirion --resume sess_cccf99de0b254e9c`
+
+===== 2026-12-23T08:10:05.767Z gemini-3.5-flash-lite
+----- to Tirion
+The limit has passed. Go on where you stopped.
+----- from Tirion
+tirion: session sess_cccf99de0b254e9c
+tool: grep · ticketTask
+tool: write_file · src/fix/task.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/fix-task.test.ts
+tool: shell · npm test
+tirion: provider retry 1 · rate limited · retrying in 2s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: shell · git status
+I have successfully built `src/fix/task.ts` fulfilling all requested exports, formatting rules, and advice definitions.
+
+### Implementation Summary
+- **`ADVICE`**: Mapped all 7 setup failure causes (`no-wheel-for-python`, `module-not-found`, `command-not-found`, `missing-system-library`, `tests-fail`, `no-setup-steps`, `port-never-opened`) to their respective plain-English guidance paragraphs.
+- **`shortName(image)`**: Extracts the repository/image tag after the final slash.
+- **`pythonOf(image)`**: Returns the Python version string (e.g., `"3.14"`) for Python images, and `undefined` otherwise.
+- **`machine(image)`**: Generates the appropriate clean Debian machine description string for Python or Node environments.
+- **`fixTask(owner, r, errTail, feedback, facts)`**: Constructs Tirion's structured task prompt for failed repository setups following paragraph and rule specifications.
+- **`ticketTask(owner, repo, issue, feedback)`**: Constructs Tirion's task prompt for SonarQube first tickets.
+- **`stepCheck(before, after)`**: Verifies that modified README files retain setup commands without dropping command count.
+- **Guardrails**: Ensured texts never contain `"undefined"` or three consecutive line breaks (`\n{3,}`).
+
+All tests in `tests/fix-task.test.ts` and the broader test suite pass successfully.
+tirion: completed in 1m 58s · 5 tool calls · 1 file · gemini-3.5-flash-lite · 239,182 input and 4,028 output tokens · $0.02 · session sess_cccf99de0b254e9c
