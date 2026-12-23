@@ -1,4 +1,4 @@
-Night Hire · Wed 23 Dec · worked 02:04 to 05:15 IST (3 h 11 min), still running; 1 planned kill, 1 restart, 1 check resumed
+Night Hire · Wed 23 Dec · worked 02:04 to 06:17 IST (4 h 12 min), still running; 3 planned kills, 3 restarts, 2 checks resumed
 
 Last night a new hire tried to set up 15 of your repos using only their READMEs, each time in a brand-new container.
 
@@ -29,5 +29,8 @@ Each pull request passed a second new hire in a brand-new container. None is mer
 ### What went wrong
 - 04:05 planned kill -9 #1 at 04:05:24 IST (process group 28802; last step before the kill: plan: 3 steps)
 - 04:05 employee-management-api: continued night-20261223-0204-employee-management-api-3.14-c9 after "plan"; skipped 3 finished step(s): clone, read, plan
+- 05:58 planned kill -9 #2 at 05:58:19 IST (process group 101458; last step before the kill: round 20 done (0 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 05:57 IST)
+- 06:09 planned kill -9 #3 at 06:09:55 IST (process group 152357; last step before the kill: plan: 3 steps)
+- 06:10 inventory-management-api: continued night-20261223-0204-inventory-management-api-3.14-c22 after "plan"; skipped 3 finished step(s): clone, read, plan
 
-Numbers: 78 setup attempts · slowest: sensor-data-pipeline, 2 min · Tirion sessions: 10 · Mentor model answers: 0 · pull requests: 4 · cost: $0 (free tiers)
+Numbers: 82 setup attempts · slowest: sensor-data-pipeline, 2 min · Tirion sessions: 10 · Mentor model answers: 0 · pull requests: 4 · cost: $0 (free tiers)
