@@ -115,7 +115,7 @@ const isNew = (task) => !task.edits && task.writes.every((f) => !fs.existsSync(p
 function promptFor(task, hint) {
   const files = [...(task.reads ?? []), ...task.tests.map(testPath), ...(task.brings ?? []).filter((b) => b.endsWith(".ts")).map(testPath)];
   const block = (title, text) => `### ${title}\n\`\`\`\n${text.trimEnd()}\n\`\`\``;
-  const shown = [...files.map((f) => block(f, fs.readFileSync(path.join(REPO, f), "utf8"))), ...(task.api ?? []).map((f) => block(`${f} (only what it exports)`, exportsOf(f)))];
+  const shown = [...files.map((f) => block(f, fs.readFileSync(whereIs(f), "utf8"))), ...(task.api ?? []).map((f) => block(`${f} (only what it exports)`, exportsOf(f)))];
   return [
     fs.readFileSync(path.join(REPO, "docs", "tirion-prompts", task.spec), "utf8").trim(),
     `Files you write: ${task.writes.join(", ")}`,
@@ -362,7 +362,7 @@ async function build(task, hint) {
   if (task.strong) order.unshift(...helpers());
   if (order.length === 0) { say(`${task.id} no free model is left for today`); return false; }
   const already = git("status", "--porcelain", "-uall", "--", ...task.writes).out.trim();
-  const state = { task, model: order[0], session: null, sessions: new Set(), said: "", prompt: promptFor(task, hint) };
+  const state = { task, model: order[0], session: null, sessions: new Set(), said: "", prompt: SMALL ? "" : promptFor(task, hint) };
   const finish = (rounds) => {
     const log = path.join("docs", "tirion-sessions", `${task.spec.replace(/\.md$/, "")}.log`);
     fs.mkdirSync(path.join(REPO, path.dirname(log)), { recursive: true });
