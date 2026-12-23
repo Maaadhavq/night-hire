@@ -12,7 +12,7 @@ const { world } = await import("./helpers/world.js");
 const { jobIn } = await import("./helpers/job.js");
 const { headSha } = await import("../src/fix/job.js");
 const { loadRecord } = await import("../src/fix/records.js");
-const { gateOf, issuesOf, readSonarQube } = await import("../src/fix/sonarqube.js");
+const { gateOf, issuesOf, openIssuesOf, readSonarQube } = await import("../src/fix/sonarqube.js");
 
 const issue = { key: "k", rule: "python:S6903", severity: "CRITICAL", type: "CODE_SMELL", message: "Don't use `utcnow`.", file: "app/jobs.py", line: 42, effortMin: 5 };
 /** SonarQube's web API, answering from a table of path -> answer. */
@@ -49,6 +49,30 @@ test("issues come with their file, line and rule", async () => {
   assert.deepEqual(await issuesOf("me_shop", 7), []);
 });
 
+test("the token goes along when there is one", async () => {
+  const sent: unknown[] = [];
+  globalThis.fetch = (async (_url: any, init: any) => { sent.push([new Headers(init?.headers).get("authorization"), init?.signal instanceof AbortSignal]); return new Response("{}"); }) as any;
+  process.env.SONAR_TOKEN = "t1";
+  await gateOf("me_shop", 7, "new");
+  delete process.env.SONAR_TOKEN;
+  await issuesOf("me_shop", 7);
+  assert.deepEqual(sent, [["Bearer t1", true], [null, true]]);
+});
+
+test("open issues of a project: bugs and serious ones, each once, the worst first", async () => {
+  const one = (k: string, severity: string, effort?: string) => ({ key: k, rule: "r", severity, type: "BUG", message: k, component: "me_shop:src/a:b.py", line: 1, effort });
+  const asked: URLSearchParams[] = [];
+  globalThis.fetch = (async (url: any) => {
+    const q = new URL(String(url)).searchParams;
+    asked.push(q);
+    return new Response(JSON.stringify({ issues: q.get("types") ? [one("minor", "MINOR", "1h30min"), one("both", "CRITICAL", "2h")] : [one("both", "CRITICAL", "2h"), one("worst", "BLOCKER", "10min")] }));
+  }) as any;
+  const found = await openIssuesOf("me_shop");
+  assert.deepEqual(found.map((i) => [i.key, i.effortMin, i.file]), [["worst", 10, "src/a:b.py"], ["both", 120, "src/a:b.py"], ["minor", 90, "src/a:b.py"]]);
+  assert.deepEqual(asked.map((q) => q.get("types") ?? q.get("severities")).sort(), ["BLOCKER,CRITICAL", "BUG,VULNERABILITY"]);
+  for (const q of asked) assert.deepEqual([q.get("componentKeys"), q.get("resolved"), q.get("pullRequest")], ["me_shop", "false", null]);
+});
+
 const start = async (name: string, fp: string) => {
   const w = world(tmp, name, {});
   const job = await jobIn(w, fp, {}, { pr: { number: 7, url: "u" } });
@@ -71,6 +95,16 @@ test("it asks about the pushed commit, by the project's SonarQube name, and wait
   assert.deepEqual(seen, Array(3).fill(["o_waits", 7, headSha(job)]));
 });
 
+test("SonarQube needs a while: a minute before each look, and ten looks at most", async () => {
+  const { w, job } = await start("slow", "0a0000000007");
+  const did: string[] = [];
+  (w.ops as any).sleep = async (ms: number) => { did.push(`sleep ${ms}`); };
+  (w.ops as any).gate = async () => { did.push("look"); return "PENDING"; };
+  assert.deepEqual(await readSonarQube(job), { next: "go" });
+  assert.deepEqual(did, Array(10).fill(["sleep 60000", "look"]).flat());
+  assert.equal(loadRecord("0a0000000007").gate, "PENDING");
+});
+
 test("a change to documents only may never get a gate, and that is fine", async () => {
   const { w, job } = await start("docs", "0a0000000003");
   w.gates = Array(9).fill("NONE");
@@ -85,8 +119,24 @@ test("what SonarQube finds goes back to Tirion, word for word, even when the gat
   assert.deepEqual(await readSonarQube(job), { next: "retry" });
   const { by, feedback } = job.state.redos[0];
   assert.equal(by, "sonarqube");
-  for (const part of ["app/jobs.py", "line 42", "Don't use `utcnow`.", "python:S6903", "do not silence"]) assert.ok(feedback.includes(part), feedback);
+  for (const part of ["app/jobs.py", "line 42", "Don't use `utcnow`.", "python:S6903", "do not silence", "found new problems"]) assert.ok(feedback.includes(part), feedback);
+  assert.doesNotMatch(feedback, /gate failed/);
   assert.ok(w.events.some((e) => /^GATE SonarQube gate on PR #7: OK, 1 new issue$/.test(e)), w.events.join("\n"));
+});
+
+test("a red gate and several problems are said as they are, and a repair is not a failed try", async () => {
+  const { w, job } = await start("several", "0a0000000008");
+  job.state.redos = [1, 2, 3, 4, 5].map((i) => ({ sha: `n${i}`, by: "new hires" as const, feedback: "", progress: true }));
+  w.gates = ["ERROR"];
+  w.found = [[issue, { ...issue, key: "k2", rule: "javascript:S905", severity: "MAJOR", message: "Remove this.", file: "web/app.js", line: 7 }, { ...issue, key: "k3", rule: "docker:S1", severity: "MINOR", message: "Name a user.", file: "Dockerfile", line: undefined as any }]];
+  assert.deepEqual(await readSonarQube(job), { next: "retry" });
+  const { by, feedback } = job.state.redos.at(-1)!;
+  assert.equal(by, "sonarqube");
+  assert.ok(feedback.includes("- app/jobs.py, line 42: Don't use `utcnow`. (python:S6903, critical)\n- web/app.js, line 7: Remove this. (javascript:S905, major)\n- Dockerfile: Name a user. (docker:S1, minor)\n"), feedback);
+  assert.match(feedback, /quality gate failed/);
+  assert.doesNotMatch(feedback, /found new problems/);
+  assert.ok(w.events.includes("GATE SonarQube gate on PR #7: ERROR, 3 new issues"), w.events.join("\n"));
+  assert.equal(loadRecord("0a0000000008").sonarIssues, 3);
 });
 
 test("after two repairs a red gate goes to a person, and small leftovers don't", async () => {
