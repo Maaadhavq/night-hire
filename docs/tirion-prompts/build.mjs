@@ -146,20 +146,22 @@ const clean = (s) => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/(AQ\.|AIz
 
 /** Waits until no other build folder on this computer works with this model: its free requests per minute are just enough for one session. */
 async function myTurn(model) {
-  const file = path.join(work, "..", `turn-${model}`);
+  const file = path.join(work, "..", `turn-${model.replace(/[^\w.-]/g, "-")}`);
   for (;;) {
     try { fs.writeFileSync(file, String(process.pid), { flag: "wx" }); return () => fs.rmSync(file, { force: true }); } catch { /* somebody has it */ }
     try { process.kill(Number(fs.readFileSync(file, "utf8")), 0); await sleep(2); } catch { fs.rmSync(file, { force: true }); } // its owner is gone
   }
 }
+/** "gemma-4-26b-a4b-it" is one of Google's models; "ollama/qwen3-8b-16k:latest" runs on this computer. */
+const providerOf = (model) => /^([a-z_]+)\//.exec(model)?.[1] ?? "google";
 async function tirion(state, text) {
   const how = state.session ? ["--resume", state.session] : ["--mode", "build"];
   // The message holds all the files it needs. A small model would still go on reading until its requests are used up: for new files it gets the one tool that writes.
   const tools = state.tools ?? (isNew(state.task) ? ["write_file"] : ["read_slice", "write_file", "apply_patch", "shell", "read_tool_output"]);
   const small = SMALL ? ["--instructions-file", path.join(INBOX, "instructions.md")] : [];
   const began = Date.now();
-  const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", "google",
-    "--build-base-model", state.model, ...(state.model.startsWith("gemma") ? [] : ["--reasoning-effort", EFFORT]), "--no-subagents", "--no-memory-auto-save", "--max-model-requests", String(state.requests ?? 16), ...small,
+  const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", providerOf(state.model),
+    "--build-base-model", state.model.replace(/^[a-z_]+\//, ""), ...(/^(gemma|ollama\/)/.test(state.model) ? [] : ["--reasoning-effort", EFFORT]), "--no-subagents", "--no-memory-auto-save", "--max-model-requests", String(state.requests ?? 16), ...small,
     ...tools.flatMap((t) => ["--allow-tool", t]), "-C", REPO], 2400,
     (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, state.patience ?? 200);
   const out = clean(r.out);
@@ -290,7 +292,7 @@ const title = (task) => `Tirion: ${task.what} (task ${task.id})`;
 const firstLine = (wrong) => wrong.split("\n").find((l) => /error TS|✖ (?!failing)|missing/.test(l))?.trim().slice(0, 170) ?? wrong.slice(0, 170);
 
 /** How many characters fit into a message: Gemma's free limit is 16,000 tokens a minute, for the message and what Tirion adds to it. */
-const room = (model) => (model.startsWith("gemma") ? 38_000 : 200_000);
+const room = (model) => ({ google: model.startsWith("gemma") ? 38_000 : 200_000, ollama: 12_000 })[providerOf(model)] ?? 200_000;
 /** The files a step needs, the most important first. One that is too long for this model is shown by what it exports, or left out. */
 function filesFor(task, space) {
   const read = (f) => fs.readFileSync(whereIs(f), "utf8").trimEnd();
@@ -328,7 +330,8 @@ async function buildInSteps(state, hint, wrong, finish) {
   const step = async (models, textFor, tools, requests) => {
     order.splice(0, order.length, ...new Set(models.filter((m) => !gone.has(m))));
     if (order.length === 0) { say(`${task.id} no free model is left for today`); return false; }
-    Object.assign(state, { session: null, model: order[0], textFor, tools, requests, patience: tools.length === 1 ? 180 : 75 });
+    const patience = providerOf(order[0]) === "ollama" ? 300 : tools.length === 1 ? 180 : 75;
+    Object.assign(state, { session: null, model: order[0], textFor, tools, requests, patience });
     const head = git("rev-parse", "HEAD").out.trim(), text = textFor(order[0]);
     say(`${task.id} ${tools.length === 1 ? "one new file" : "a correction"}: ${text.length} characters for Tirion, ${order[0]}`);
     const went = await work_on(state, text);
@@ -342,10 +345,12 @@ async function buildInSteps(state, hint, wrong, finish) {
       wrong = null;
       if (task.writes.some((f) => !fs.existsSync(path.join(REPO, f)))) continue;
       hint = undefined;
-    } else if (wrong || hint || !touched()) {
-      const [now, words] = [wrong, hint];
-      if (!(await step(MODELS, (m) => repairText(task, now, words, m), ["read_slice", "apply_patch", "write_file"], 8))) return false;
+    } else if (hint) { // the reviewer's corrections, one session each
+      for (const words of hint.split(/\n-{3,}\n/)) if (!(await step(MODELS, (m) => repairText(task, wrong, words.trim(), m), ["read_slice", "apply_patch"], 3))) return false;
       hint = undefined;
+    } else if (wrong || !touched()) {
+      const now = wrong;
+      if (!(await step(MODELS, (m) => repairText(task, now, undefined, m), ["read_slice", "apply_patch", "write_file"], 8))) return false;
     }
     wrong = await check(task);
     if (!wrong && touched()) return finish(round);
