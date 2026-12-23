@@ -1,0 +1,89 @@
+===== 2026-12-23T03:17:39.158Z gemini-4-hydrogen
+----- to Tirion
+Write the night's log again (`src/log.ts`), so that several programs can write into it. The night of 23 December showed why: the night runner noted a kill and a restart in the same millisecond, as two programs, and both events carry the hash of the same event before them.
+Only Node imports.
+
+- `interface NightLog { event(kind: string, repo: string | null, step: string | null, msg: string, data?: unknown): void }`
+- `openNightLog(nightId, runsDir): NightLog` makes the folder `<runsDir>/<nightId>`. Each call of `event` works like this, and never keeps anything in memory for the next one:
+  1. It takes the lock `<folder>/events.lock`: a file created with the flag `wx` that holds this process's id. While another program has it, wait 5 ms and try again. `event` is not async, so wait with
+     `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5)`. On Windows, creating a file that is just being deleted fails with EPERM or EBUSY instead of EEXIST: wait then too. Any other error is thrown.
+     The lock of a killed program is removed and taken: its id is no longer running (`process.kill(pid, 0)` throws ESRCH), or the lock is older than 10 seconds, because after a power cut the id can belong to another program.
+  2. It reads the last line of `events.jsonl` from the file: another program may have written since.
+  3. A kill can leave half a line at the end, without a line break. That half is cut off the file, and an event `REPAIR` comes first: `took out a line that was cut off (14 characters)`.
+  4. It appends the event to `events.jsonl` as one line of JSON: `{ seq, ts, kind, repo, step, msg, data, prev }`. `seq` counts from 1, `ts` is the time as an ISO string, `prev` is the SHA-256 (hex) of the whole line before it, `"genesis"` for the first event.
+  5. It appends the same to `night-shift.log`, for people: `2026-12-23 04:05:24 IST  STEP      me/app                    1/5         clone: abc1234`. The time is India's (UTC+5:30); then kind (8 wide), project (24 wide) and step (10 wide), `-` when there is none, and the message, with two spaces between them.
+     If that file ends in the middle of a line, begin with a line break.
+  6. It removes the lock, also when something failed.
+- `interface Chain { ok: boolean; lines: number; forks: number[]; brokenAt?: number }` and `verifyChain(file): Chain`: does every event carry the hash of the line before it? `lines` is the number of all events.
+  - An event with another `prev` than that is a fork when it names the same event as its neighbour before it does: two programs wrote in the same moment. Its number (counted from 1) goes to `forks`, and the check goes on.
+  - Anything else, or a line that is no JSON, is a break: `ok: false` and `brokenAt`, the number of that event. No file or no event: `{ ok: false, lines: 0, forks: [], brokenAt: 1 }`.
+- `chainWords(chain): string`, one of these (several forks: "but for 2 forks: …; …"):
+
+```
+hash chain intact (4 events)
+hash chain intact (5 events), but for one fo
+[… 7479 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_d426544f2c8f634f
+tirion: provider retry 1 · server error · retrying in 0s · This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: read_slice
+tool: write_file · src/log.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/log-writers.test.ts tests/log.test.ts
+tool: shell · node --import tsx --test tests/*.test.ts
+Implemented `src/log.ts` with multi-writer file locking, crash repair, hash-chained JSONL logging, IST human-readable logging, and chain verification:
+
+- **`openNightLog(nightId, runsDir)`**:
+  - Creates `<runsDir>/<nightId>` and returns a `NightLog` whose `event(...)` acquires `<folder>/events.lock` (`wx` with `process.pid`), waiting 5 ms via `Atomics.wait` on `EEXIST`/`EPERM`/`EBUSY` and reclaiming stale locks when the holder PID is dead (`ESRCH`) or the lock is older than 10 seconds.
+  - Reads `events.jsonl` on each `event` call, truncates any incomplete trailing line without a newline, emits a `REPAIR` event (`took out a line that was cut off (<n> characters)`) when needed, and appends `{ seq, ts, kind, repo, step, msg, data, prev }` using the SHA-256 hex digest of the previous line (`"genesis"` for the first event).
+  - Appends formatted IST (`UTC+5:30`) entries to `night-shift.log` (starting with `\n` if the file ends mid-line) and always removes the lock in `finally`.
+- **`verifyChain(file)`** and **`chainWords(chain)`**:
+  - Verifies the `prev` hash chain across `events.jsonl`, distinguishes concurrent-writer forks (matching the prior event's `prev`) from broken/corrupted/missing links, and formats human-readable chain status messages.
+
+### Verification
+- `npx tsc -p . --noEmit` — passed.
+- `node --import tsx --test tests/log-writers.test.ts tests/log.test.ts` — 8/8 passed.
+- `node --import tsx --test tests/*.test.ts` — 89/89 passed.
+tirion: completed in 1m 27s · 4 tool calls · 2 files · gemini-4-hydrogen · 102,442 input and 8,883 output tokens · $0.19 · session sess_d426544f2c8f634f
+
+===== 2026-12-23T03:19:08.146Z gemini-4-hydrogen
+----- to Tirion
+`node --import tsx --test tests/log-writers.test.ts tests/log.test.ts` fails:
+failing tests:
+test at tests/log-writers.test.ts:1:1026
+✖ four programs write at the same time: one chain, and no event is lost (2064.625568ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+    {
+  +   brokenAt: 58,
+  +   forks: [
+  +     54
+  +   ],
+  -   forks: [],
+      lines: 100,
+  +   ok: false
+  -   ok: true
+    }
+    code: 'ERR_ASSERTION',
+    actual: { ok: false, lines: 100, forks: [ 54 ], brokenAt: 58 },
+    expected: { ok: true, lines: 100, forks: [] },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+Correct this in src/log.ts. If one function is wrong in several places, write it again from the task instead of patching it. Never change a test. Then run the checks yourself.
+----- from Tirion
+tirion: session sess_d426544f2c8f634f
+tool: apply_patch · src/log.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/log-writers.test.ts tests/log.test.ts
+tool: shell · for i in 1 2 3; do node --import tsx --test tests/log-writers.test.ts || exit 1; done
+tool: shell · node --import tsx --test tests/*.test.ts
+Fixed the lock-acquisition race in `src/log.ts`:
+
+- **Cause**: `isLockStale` previously returned `true` on `ENOENT` when the lock file vanished between `EEXIST` and `statSync`/`readFileSync`. If another writer acquired the lock immediately after, the waiting process still ran `removeLockQuietly` and deleted the new holder's lock, allowing concurrent writes.
+- **Fix**: Replaced `isLockStale` with `checkLockState` returning `"stale" | "alive" | "gone"`, so `acquireLock` only removes the lock when `checkLockState` confirms `"stale"` (dead PID or older than 10s), and retries immediately without deleting on `"gone"`.
+
+### Verification
+- `npx tsc -p . --noEmit` — passed.
+- `node --import tsx --test tests/log-writers.test.ts tests/log.test.ts` — 8/8 passed (and `tests/log-writers.test.ts` passed 3 consecutive runs).
+- `node --import tsx --test tests/*.test.ts` — 89/89 passed.
+tirion: completed in 1m 22s · 4 tool calls · 1 file · gemini-4-hydrogen · 121,934 input and 3,575 output tokens · $0.17 · session sess_d426544f2c8f634f

@@ -33,6 +33,9 @@ export function describeChange(diff: string): string {
         fileName = plusLine.replace(/^\+\+\+\s+b\//, "").trim();
       }
     }
+    if (!fileName) { // a file that was deleted
+      fileName = lines.find(l => l.startsWith("--- a/"))?.slice("--- a/".length).trim() ?? "";
+    }
     if (fileName) {
       changedFiles.add(fileName);
     }

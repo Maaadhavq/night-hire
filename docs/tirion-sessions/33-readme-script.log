@@ -1,0 +1,69 @@
+===== 2026-12-23T09:11:16.435Z gemini-3.5-flash-lite
+----- to Tirion
+Build `src/readme/script.ts` (the plan as a bash script for the container), then replace the old `src/readme.ts` with a short file that only re-exports the new parts.
+`tests/readme-script.test.ts` runs the script in a real shell. `src/podman.ts` reads its output later: the `::step` and `::ready::` lines are for it.
+
+## `src/readme/script.ts`
+
+- `failedStep(stdout): number`: the number of the last `::step <n>::` in the text, or 0.
+- `toShellScript(steps: Step[], prereqs: string[] = []): string`: lines joined with line breaks, starting with `set -e`:
+  1. Only when there is a run step: a shell function `nh_ports` that prints the ports something listens on, in hex, one per line, sorted, each once. In `/proc/net/tcp` and `/proc/net/tcp6` the fourth column is `0A` for a
+     listening socket, and the second is `<address>:<port>`. No other tool is there in a slim image (no ss, no lsof, no netstat); awk, sort, comm, seq and tail are.
+  2. Only when a step holds `apt install` or `apt-get install`: `export DEBIAN_FRONTEND=noninteractive`, a file `/etc/apt/apt.conf.d/99night-hire` with `APT::Get::Assume-Yes "true";`, and
+     `timeout 300 apt-get update -qq || true` (a slim image has no package lists, and nobody answers apt's question).
+  3. When there are prerequisites: `echo "::step 0::"`, then each one with `timeout 900 ` before it.
+  4. For each step `echo "::step <n>::"`, then the step.
+- A setup or test step: `sudo` (with its options) is dropped, at the start and after `&&`, because the new hire is root in the container. Shell builtins (`.`, `source`, `cd`, `export`, `alias`, `set`, `unset`) change the
+  shell itself, so they are written as they are. Everything else gets `timeout 900 ` before it, and `timeout 900 env ` when it starts with `NAME=value`.
+- A run step starts the app in the background and waits until it opens a port it did not have before, with a limit of 90 seconds for a server and 300 for a script. Tests shorten these with the environment variables
+  `NH_SERVER_WAIT` and `NH_SCRIPT_WAIT` (in the script: `${NH_SERVER_WAIT:-90}`). Its output goes to `/tmp/nh-run.log`. Every second:
+  - there is a new port: print `::ready:: the app answered on port <decimal number>` and stop waiting;
+  - the process has ended: with exit code 0 print `::ready:: finished` and stop waiting; else print `::step <n>:: exited <code>` and the last 60 lines of its output, and exit with its code.
+  Out of time: a server failed: print `::step <n>:: the app never started listening (waited <s> s)` and the last 60 lines, and `exit 97`. A script is fine: print `::ready:: still running after <s> s`.
+  After that: stop the process (first gently, a second later with `kill -9`; it may be gone already), and print the last 20 lines of its output. `set -e` is on: a command that may fail needs `|| true` or an `if`.
+
+## `src/readme.ts`, new
+
+A comment that says what the reader does, and re-exports: the types `Finding`, `Lang`, `Step`; `coreCommand`, `splitComment`, `stripPrompt`
+[… 11578 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_6f2138d5f3236482
+tirion: provider retry 1 · provider at capacity · retrying in 3s · UNAVAILABLE: [503] This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: invoke_deferred_tool · list_dir
+tool: invoke_deferred_tool · list_dir · denied: `list_dir` is denied for this run by the `--deny-tool` / `denyTools` pattern "list_dir". Run restrictions are fixed before the run starts and cannot be widened from inside it: use the tools you have, or report what is blocked and why it is needed.
+tirion: provider retry 1 · provider at capacity · retrying in 2s · UNAVAILABLE: [503] This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: invoke_deferred_tool · glob
+tool: invoke_deferred_tool · glob · denied: `glob` is denied for this run by the `--deny-tool` / `denyTools` pattern "glob". Run restrictions are fixed before the run starts and cannot be widened from inside it: use the tools you have, or report what is blocked and why it is needed.
+tool: read_slice · src/readme/types.ts
+tool: read_slice · src/readme.ts
+tool: read_slice · src/readme/command.ts
+tirion: provider retry 1 · server error · retrying in 0s · This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: read_slice · src/readme/blocks.ts
+tool: write_file · src/readme/script.ts
+tool: write_file · src/readme.ts
+tirion: provider retry 1 · rate limited · retrying in 53s · You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. * Quota exceeded for metric: generativelanguage.goog…
+tool: shell · node --import tsx --test --test-timeout=60000 tests/readme-script.test.ts && node --import tsx --test tests/readme*.test.ts tests/container-script.test.ts tests/new-hire-cases.test.ts
+tool: shell · node --import tsx --test --test-timeout=60000 tests/readme-script.test.ts && node --import tsx --test tests/readme*.test.ts tests/container-script.test.ts tests/new-hire-cases.test.ts · failed: exit 1
+tool: shell · node --import tsx --test tests/container-script.test.ts
+tool: shell · node --import tsx --test tests/readme*.test.ts tests/new-hire-cases.test.ts
+tool: shell · npx tsc -p . --noEmit
+tool: shell · git status --short
+tool: diff_context
+I have successfully built `src/readme/script.ts` and updated `src/readme.ts` to re-export all required types and functions.
+
+### Summary of Changes:
+1. **`src/readme/script.ts`**:
+   - Implemented `failedStep(stdout)` to parse the last executed step number from `::step <n>::` markers.
+   - Implemented `toShellScript(steps, prereqs)` to generate container execution scripts with:
+     - `nh_ports` helper function using `/proc/net/tcp` and `/proc/net/tcp6`.
+     - Non-interactive `apt` configuration and package list updates when apt/apt-get commands are present.
+     - Prerequisites and setup/test command wrapping (`timeout 900`, dropping `sudo`, handling builtins and `NAME=value` env assignments).
+     - Run-step background execution, port monitoring via `comm`, process exit checks, output tailing (`/tmp/nh-run.log`), and process cleanup.
+
+2. **`src/readme.ts`**:
+   - Replaced with a concise module that re-exports `Finding`, `Lang`, `Step`, `coreCommand`, `splitComment`, `stripPrompt`, `translateWindows`, `prose`, `extractSetupScript`, `postgresFor`, `prerequisites`, `failedStep`, and `toShellScript`.
+
+3. **Verification**:
+   - All tests (`readme-script.test.ts`, `container-script.test.ts`, `readme*.test.ts`, `new-hire-cases.test.ts`) pass successfully.
+   - Type check (`npx tsc -p . --noEmit`) passes with no errors.
+tirion: completed in 3m 13s · 14 tool calls · 3 incomplete · 5 files · gemini-3.5-flash-lite · 483,743 input and 13,749 output tokens · $0.11 · session sess_6f2138d5f3236482

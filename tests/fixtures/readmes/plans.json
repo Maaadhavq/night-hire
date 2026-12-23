@@ -1,0 +1,385 @@
+{
+ "employee-management-api": {
+  "lang": "python",
+  "envExample": "DATABASE_URL=postgresql://postgres:x@localhost:5432/employee_db",
+  "database": "postgres/employee_db",
+  "python": {
+   "prereqs": [],
+   "steps": [
+    "setup: pip install -r requirements.txt",
+    "setup inferred: cp .env.example .env",
+    "run server 8000: uvicorn app.main:app --reload"
+   ],
+   "findings": []
+  },
+  "node": {
+   "prereqs": [],
+   "steps": [],
+   "findings": [
+    "no-setup-steps",
+    "other-language-step-skipped"
+   ]
+  }
+ },
+ "inventory-management-api": {
+  "lang": "python",
+  "envExample": "DATABASE_URL=postgresql://postgres:x@localhost:5432/employee_db",
+  "database": "postgres/employee_db",
+  "python": {
+   "prereqs": [],
+   "steps": [
+    "setup: pip install -r requirements.txt",
+    "setup inferred: cp .env.example .env",
+    "run server 8000: uvicorn app.main:app --reload"
+   ],
+   "findings": []
+  },
+  "node": {
+   "prereqs": [],
+   "steps": [],
+   "findings": [
+    "no-setup-steps",
+    "other-language-step-skipped"
+   ]
+  }
+ },
+ "sensor-data-pipeline": {
+  "lang": "python",
+  "envExample": "DATABASE_URL=postgresql://postgres:x@localhost:5432/sensor_db",
+  "database": "postgres/sensor_db",
+  "python": {
+   "prereqs": [],
+   "steps": [
+    "setup inferred: python -m venv .venv && . .venv/bin/activate",
+    "setup: pip install -r requirements.txt",
+    "setup inferred: cp .env.example .env",
+    "run server 8001: uvicorn app.main:app --reload --port 8001",
+    "test: pytest -v"
+   ],
+   "findings": [
+    "docker-step-skipped",
+    "usage-examples-skipped",
+    "windows-only"
+   ]
+  },
+  "node": {
+   "prereqs": [],
+   "steps": [
+    "setup inferred: python -m venv .venv && . .venv/bin/activate",
+    "setup inferred: cp .env.example .env"
+   ],
+   "findings": [
+    "docker-step-skipped",
+    "other-language-step-skipped",
+    "windows-only"
+   ]
+  }
+ },
+ "beacon": {
+  "lang": "python",
+  "envExample": "",
+  "database": "",
+  "python": {
+   "prereqs": [],
+   "steps": [
+    "setup: python -m venv .venv",
+    "setup inferred: . .venv/bin/activate",
+    "setup: pip install -r requirements.txt",
+    "test: pytest -q -m \"not slow and not network\"",
+    "run: python scripts/seed_demo.py --reset",
+    "run server 8002: uvicorn beacon.api.main:app --reload --port 8002"
+   ],
+   "findings": [
+    "docker-step-skipped",
+    "windows-only"
+   ]
+  },
+  "node": {
+   "prereqs": [],
+   "steps": [
+    "setup inferred: . .venv/bin/activate"
+   ],
+   "findings": [
+    "docker-step-skipped",
+    "other-language-step-skipped",
+    "windows-only"
+   ]
+  }
+ },
+ "sales-etl-pipeline": {
+  "lang": "python",
+  "envExample": "",
+  "database": "",
+  "python": {
+   "prereqs": [],
+   "steps": [
+    "setup: python -m venv .venv",
+    "setup inferred: .venv/bin/python -m pip install -r requirements.txt",
+    "run inferred: .venv/bin/python scripts/generate_sample_data.py",
+    "run inferred: .venv/bin/python run_pipeline.py",
+    "test inferred: .venv/bin/python -m pytest -v"
+   ],
+   "findings": [
+    "windows-only"
+   ]
+  },
+  "node": {
+   "prereqs": [],
+   "steps": [],
+   "findings": [
+    "no-setup-steps",
+    "other-language-step-skipped",
+    "windows-only"
+   ]
+  }
+ },
+ "student-management-cli": {
+  "lang": "python",
+  "envExample": "",
+  "database": "",
+  "python": {
+   "prereqs": [],
+   "steps": [
+    "run: python student_management.py"
+   ],
+   "findings": []
+  },
+  "node": {
+   "prereqs": [],
+   "steps": [],
+   "findings": [
+    "no-setup-steps",
+    "other-language-step-skipped"
+   ]
+  }
+ },
+ "csv-to-json-converter": {
+  "lang": "python",
+  "envExample": "",
+  "database": "",
+  "python": {
+   "prereqs": [],
+   "steps": [
+    "run: python csv_to_json.py input.csv output.json"
+   ],
+   "findings": [
+    "usage-examples-skipped"
+   ]
+  },
+  "node": {
+   "prereqs": [],
+   "steps": [],
+   "findings": [
+    "no-setup-steps",
+    "other-language-step-skipped"
+   ]
+  }
+ },
+ "job-finder": {
+  "lang": "python",
+  "envExample": "",
+  "database": "",
+  "python": {
+   "prereqs": [],
+   "steps": [
+    "run inferred: python start_app.py"
+   ],
+   "findings": [
+    "usage-examples-skipped",
+    "windows-only"
+   ]
+  },
+  "node": {
+   "prereqs": [],
+   "steps": [],
+   "findings": [
+    "no-setup-steps",
+    "other-language-step-skipped",
+    "windows-only"
+   ]
+  }
+ },
+ "PAD-peripheral-artery-disease-detection": {
+  "lang": "python",
+  "envExample": "",
+  "database": "",
+  "python": {
+   "prereqs": [],
+   "steps": [
+    "setup: pip install -r requirements-dev.txt",
+    "test: pytest",
+    "test: python -m pytest tests/test_pipeline.py -q",
+    "setup: pip install -r requirements.txt",
+    "setup: pip install -r requirements-app.txt"
+   ],
+   "findings": [
+    "local-model-step-skipped",
+    "usage-examples-skipped"
+   ]
+  },
+  "node": {
+   "prereqs": [],
+   "steps": [],
+   "findings": [
+    "local-model-step-skipped",
+    "no-setup-steps",
+    "other-language-step-skipped"
+   ]
+  }
+ },
+ "linguistic-alpha": {
+  "lang": "python",
+  "envExample": "",
+  "database": "",
+  "python": {
+   "prereqs": [],
+   "steps": [
+    "setup: python -m venv venv",
+    "setup: source venv/bin/activate",
+    "setup: pip install -r requirements.txt",
+    "run server 8000: streamlit run dashboard/app.py"
+   ],
+   "findings": [
+    "needs-secret"
+   ]
+  },
+  "node": {
+   "prereqs": [],
+   "steps": [
+    "setup: source venv/bin/activate"
+   ],
+   "findings": [
+    "needs-secret",
+    "other-language-step-skipped"
+   ]
+  }
+ },
+ "onlabel": {
+  "lang": "python",
+  "envExample": "",
+  "database": "",
+  "python": {
+   "prereqs": [
+    "pip install -q uv"
+   ],
+   "steps": [
+    "setup: uv sync --extra dev",
+    "setup inferred: cp .env.example .env",
+    "run: uv run python scripts/fetch_models.py",
+    "run server 8060: uv run uvicorn onlabel.api.main:app --port 8060",
+    "test: uv run pytest",
+    "test: uv run ruff check ."
+   ],
+   "findings": [
+    "docker-step-skipped",
+    "other-language-step-skipped",
+    "usage-examples-skipped"
+   ]
+  },
+  "node": {
+   "prereqs": [],
+   "steps": [
+    "setup: npm --prefix web install",
+    "setup inferred: cp .env.example .env",
+    "run server 8000: npm --prefix web run dev",
+    "test: npm --prefix web test"
+   ],
+   "findings": [
+    "docker-step-skipped",
+    "other-language-step-skipped"
+   ]
+  }
+ },
+ "mandate-retry-sequencer": {
+  "lang": "python",
+  "envExample": "",
+  "database": "",
+  "python": {
+   "prereqs": [
+    "pip install -q uv"
+   ],
+   "steps": [
+    "setup: uv sync --extra dev",
+    "run inferred: .venv/bin/python -m backend.scripts.generate_data --seed 42   --n 500  --name batch",
+    "run inferred: .venv/bin/python -m backend.scripts.generate_data --seed 1042 --n 8000 --name corpus --split",
+    "run server 8000 inferred: .venv/bin/python -m uvicorn backend.app.main:app --port 8000",
+    "test inferred: .venv/bin/python -m pytest"
+   ],
+   "findings": [
+    "other-language-step-skipped",
+    "usage-examples-skipped",
+    "windows-only"
+   ]
+  },
+  "node": {
+   "prereqs": [],
+   "steps": [
+    "run server 5173: cd frontend && npm install && npm run dev"
+   ],
+   "findings": [
+    "other-language-step-skipped",
+    "usage-examples-skipped",
+    "windows-only"
+   ]
+  }
+ },
+ "sensor-dashboard": {
+  "lang": "node",
+  "envExample": "",
+  "database": "",
+  "python": {
+   "prereqs": [],
+   "steps": [],
+   "findings": [
+    "no-setup-steps",
+    "other-language-step-skipped"
+   ]
+  },
+  "node": {
+   "prereqs": [],
+   "steps": [
+    "setup: npm install",
+    "run server 3000: npm run dev"
+   ],
+   "findings": []
+  }
+ },
+ "got-quiz-app": {
+  "lang": "node",
+  "envExample": "",
+  "database": "",
+  "python": {
+   "prereqs": [],
+   "steps": [],
+   "findings": [
+    "no-setup-steps"
+   ]
+  },
+  "node": {
+   "prereqs": [],
+   "steps": [],
+   "findings": [
+    "no-setup-steps"
+   ]
+  }
+ },
+ "code-Tracker": {
+  "lang": "node",
+  "envExample": "",
+  "database": "",
+  "python": {
+   "prereqs": [],
+   "steps": [],
+   "findings": [
+    "no-setup-steps"
+   ]
+  },
+  "node": {
+   "prereqs": [],
+   "steps": [],
+   "findings": [
+    "no-setup-steps"
+   ]
+  }
+ }
+}

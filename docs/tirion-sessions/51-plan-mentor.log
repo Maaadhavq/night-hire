@@ -1,0 +1,137 @@
+===== 2026-12-23T09:12:07.122Z gemini-3.1-flash-lite
+----- to Tirion
+Build `src/plan.ts` (what a new hire does with a README) and `src/mentor.ts` (the agent that is asked when no rule knows a failure). Both come out of `src/tools.ts`, which the next task writes again; it still has its own copies for now.
+
+## `src/plan.ts`
+
+- `README_NAMES`: README.md, readme.md, Readme.md, README.rst, README.txt, README. `ENV_EXAMPLES`: .env.example, .env.sample, env.example.
+- `type Lang = "python" | "node"`; `langOf(image)`: "node" for `docker.io/library/node:22-slim`, else "python".
+- `interface Plan { steps: Step[]; findings: Finding[]; prereqs: string[] }` (`Step` and `Finding` from `src/readme.ts`). `prereqs` are installs of tools the README tells the reader to have, run before its first step.
+- `planSteps(readme, files, lang?): Plan`: `extractSetupScript(readme, lang)`. When that gives no steps, the one obvious install, as step 1 with `source: "inferred"`, `kind: "setup"`: `pip install -r requirements.txt` when `files` has requirements.txt and `lang` is not "node";
+  else `npm install` when it has package.json and `lang` is not "python". The findings stay as they are: the reader itself says when a README has no steps. `prereqs` come from `prerequisites(readme, steps, lang)`.
+- `planScript(plan)`: `toShellScript(plan.steps, plan.prereqs)`.
+
+The check and the new hires that prove a fix both use this, so they follow the same steps.
+
+## `src/mentor.ts`
+
+- `mentorAnswer(raw): string | null`: the model's one answer line, `cause: <words>; fix: doc|code|needs-you|infra` (any case), at most 200 characters. Models think out loud: drop `<thought>…</thought>`, also one that never ends. Take `*` and backticks off both ends of a line. No such line: null.
+- `askMentor(repo, tails): Promise<string | null>`: an Omega agent, asked once.
+  `runAgent({ name: "Mentor", instructions, model: provider.id }, prompt, { providers: [provider], providerDefaults: false })` from `@future-agi/omega-core`, with `provider = makeModel()` from `src/models.ts` (cast to `any`: Omega's types are stricter than its API). The answer is in `content`, else `text`.
+  The prompt is `Repository: <repo>`, a line break, `End of the setup log:`, a line break, and the last 3000 characters of `tails`. The instructions say: it helps a new developer whose setup failed; it sees only the end of the log; it replies with exactly that one line; "infra" is for network or registry trouble, "needs-you" for
+  missing secrets, databases or anything a person must decide. Any error means null: a model that is down never stops the night.
+
+Tests: `node --import tsx --test tests/plan-mentor.test.ts`
+
+Files you write: src/plan.ts, src/mentor.ts
+
+How to work: change only what the task names, with small edits (apply_patch). Then run the types and the tests of this task, and correct what fails. Don't run the other tests: the build script does that after you. The rules for this repository are in AGENTS.md. The files you need are below, so don't search for them; read others only when something is 
+[… 9889 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_52dd2e1898f02d19
+tirion: failed after 0s · no tool calls · gemini-3.1-flash-lite · $0.00 · session sess_52dd2e1898f02d19
+error: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.1-flash-lite, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits. Please retry in 22h47m53.242374814s. · wait for Google's daily reset or ask Google for more quota
+  next: wait for Google's daily reset or ask Google for more quota, then continue it in the session with `tirion --resume sess_52dd2e1898f02d19`, or now on another provider's model with `tirion --resume sess_52dd2e1898f02d19 --build-provider-profile <profile> --build-base-model <id>`
+
+===== 2026-12-23T09:15:47.265Z gemini-4-helium
+----- to Tirion
+Build `src/plan.ts` (what a new hire does with a README) and `src/mentor.ts` (the agent that is asked when no rule knows a failure). Both come out of `src/tools.ts`, which the next task writes again; it still has its own copies for now.
+
+## `src/plan.ts`
+
+- `README_NAMES`: README.md, readme.md, Readme.md, README.rst, README.txt, README. `ENV_EXAMPLES`: .env.example, .env.sample, env.example.
+- `type Lang = "python" | "node"`; `langOf(image)`: "node" for `docker.io/library/node:22-slim`, else "python".
+- `interface Plan { steps: Step[]; findings: Finding[]; prereqs: string[] }` (`Step` and `Finding` from `src/readme.ts`). `prereqs` are installs of tools the README tells the reader to have, run before its first step.
+- `planSteps(readme, files, lang?): Plan`: `extractSetupScript(readme, lang)`. When that gives no steps, the one obvious install, as step 1 with `source: "inferred"`, `kind: "setup"`: `pip install -r requirements.txt` when `files` has requirements.txt and `lang` is not "node";
+  else `npm install` when it has package.json and `lang` is not "python". The findings stay as they are: the reader itself says when a README has no steps. `prereqs` come from `prerequisites(readme, steps, lang)`.
+- `planScript(plan)`: `toShellScript(plan.steps, plan.prereqs)`.
+
+The check and the new hires that prove a fix both use this, so they follow the same steps.
+
+## `src/mentor.ts`
+
+- `mentorAnswer(raw): string | null`: the model's one answer line, `cause: <words>; fix: doc|code|needs-you|infra` (any case), at most 200 characters. Models think out loud: drop `<thought>…</thought>`, also one that never ends. Take `*` and backticks off both ends of a line. No such line: null.
+- `askMentor(repo, tails): Promise<string | null>`: an Omega agent, asked once.
+  `runAgent({ name: "Mentor", instructions, model: provider.id }, prompt, { providers: [provider], providerDefaults: false })` from `@future-agi/omega-core`, with `provider = makeModel()` from `src/models.ts` (cast to `any`: Omega's types are stricter than its API). The answer is in `content`, else `text`.
+  The prompt is `Repository: <repo>`, a line break, `End of the setup log:`, a line break, and the last 3000 characters of `tails`. The instructions say: it helps a new developer whose setup failed; it sees only the end of the log; it replies with exactly that one line; "infra" is for network or registry trouble, "needs-you" for
+  missing secrets, databases or anything a person must decide. Any error means null: a model that is down never stops the night.
+
+Tests: `node --import tsx --test tests/plan-mentor.test.ts`
+
+Files you write: src/plan.ts, src/mentor.ts
+
+How to work: change only what the task names, with small edits (apply_patch). Then run the types and the tests of this task, and correct what fails. Don't run the other tests: the build script does that after you. The rules for this repository are in AGENTS.md. The files you need are below, so don't search for them; read others only when something is 
+[… 9889 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_fbb9d19eb01dd0a7
+tool: read_slice
+tool: apply_patch · src/plan.ts
+tool: shell · node --import tsx --test tests/plan-mentor.test.ts; echo "TEST_EXIT=$?"; npx tsc -p . --noEmit; echo "TSC_EXIT=$?"
+Updated `src/plan.ts` and `src/mentor.ts`:
+
+### Changes
+- **`src/plan.ts`**
+  - Combined the `./readme.js` imports into one statement at the top with `type Finding, type Step`.
+  - Removed the duplicate `findings.push({ kind: "no-setup-steps", ... })` so `"no-setup-steps"` is reported only by `extractSetupScript`.
+- **`src/mentor.ts`**
+  - `mentorAnswer`: removes `<thought>...</thought>` blocks (including unclosed `<thought>` to the end of the text) before splitting into lines; strips only leading/trailing `*`, whitespace, and backticks per line (leaving inner backticks and other tags untouched); returns the first line matching `/^cause:.+; fix: (doc|code|needs-you|infra)/i` sliced to 200 characters, or `null`.
+  - `askMentor`: updated instructions to define `doc`, `code`, `infra`, and `needs-you`, removed `"If you cannot determine the cause, return nothing."`, moved `makeModel() as any` inside the `try` block, used optional chaining on `result`, and added a comment to the `catch` block.
+
+### Verification
+- `node --import tsx --test tests/plan-mentor.test.ts`: passed (6/6).
+- `npx tsc -p . --noEmit`: no errors in `src/plan.ts` or `src/mentor.ts`; exited 2 only due to the pre-existing missing `./pypi.js` and `./facts.js` errors in unrelated files (`src/diagnose.ts`, `src/fixer.ts`, `tests/build-hang.test.ts`, `tests/diagnose-real.test.ts`, `tests/facts.test.ts`, `tests/pypi.test.ts`).
+
+Updated `src/plan.ts` and `src/mentor.ts` as requested, with no other files modified.
+
+### Changes
+- **`src/plan.ts`**
+  - Merged the `./readme.js` imports into a single top-level import using `type Finding, type Step`.
+  - Removed the duplicate `findings.push({ kind: "no-setup-steps", ... })` so `"no-setup-steps"` is reported once, by `extractSetupScript`.
+- **`src/mentor.ts`**
+  - `mentorAnswer`: strips `<thought>...</thought>` blocks (including unclosed `<thought>` to the end of input) before splitting into lines; removes only leading/trailing `*`, whitespace, and backticks from each line (preserving inner backticks and other tags); returns the first line matching `/^cause:.+; fix: (doc|code|needs-you|infra)/i` capped at 200 characters, or `null`.
+  - `askMentor`: updated instructions to define `doc` (README), `code` (project files), `infra` (network or registry trouble), and `needs-you` (missing secrets, databases, or human decisions), removed `"If you cannot determine the cause, return nothing."`, moved `makeModel() as any` into the `try` block, used optional chaining on `result`, and added a comment to the `catch` block.
+
+### Check Results
+- `node --import tsx --test tests/plan-mentor.test.ts`: **passed** (exit 0; 6/6 tests pass).
+- `npx tsc -p . --noEmit`: **failed** (exit 2) solely due to the same pre-existing errors outside this task's scope (missing `./pypi.js` and `./facts.js` modules):
+  - `src/diagnose.ts(3,32)`
+  - `src/fixer.ts(16,40)`
+  - `tests/build-hang.test.ts(6,32)`
+  - `tests/diagnose-real.test.ts(71,37)`, `(86,37)`, `(87,42)`, `(95,95)`
+  - `tests/facts.test.ts(9,102)`, `(10,35)`
+  - `tests/pypi.test.ts(3,88)`, `(39,106)`
+  - Zero TypeScript errors were reported in `src/plan.ts` or `src/mentor.ts`.
+
+No changes were made to those unrelated files; restoring or implementing `src/pypi.ts` and `src/facts.ts` (outside this task) is needed for `npx tsc -p . --noEmit` to exit 0.
+tirion: incomplete after 1m 02s · 3 tool calls · 1 failed · 2 files · gemini-4-helium · 83,781 input and 5,065 output tokens · $0.10 · session sess_fbb9d19eb01dd0a7
+warning: stopped early because the model did not produce a usable result after retrying. Completion recovery stopped: the check still fails after one request, with no file changed since. The check `node --import tsx --test tests/plan-mentor.test.ts && npx tsc -p . --noEmit` still fails · continue it in the session with `tirion --resume sess_fbb9d19eb01dd0a7`
+
+===== 2026-12-23T09:16:02.601Z gemini-4-helium
+----- to Tirion
+`npx tsc -p . --noEmit` says:
+src/diagnose.ts(3,32): error TS2307: Cannot find module './pypi.js' or its corresponding type declarations.
+src/fixer.ts(16,40): error TS2307: Cannot find module './facts.js' or its corresponding type declarations.
+tests/build-hang.test.ts(6,32): error TS2307: Cannot find module '../src/pypi.js' or its corresponding type declarations.
+tests/diagnose-real.test.ts(71,37): error TS2307: Cannot find module '../src/facts.js' or its corresponding type declarations.
+tests/diagnose-real.test.ts(86,37): error TS2307: Cannot find module '../src/facts.js' or its corresponding type declarations.
+tests/diagnose-real.test.ts(87,42): error TS2307: Cannot find module '../src/pypi.js' or its corresponding type declarations.
+tests/diagnose-real.test.ts(95,95): error TS7006: Parameter 'url' implicitly has an 'any' type.
+tests/facts.test.ts(9,102): error TS2307: Cannot find module '../src/pypi.js' or its corresponding type declarations.
+tests/facts.test.ts(10,35): error TS2307: Cannot find module '../src/facts.js' or its corresponding type declarations.
+tests/pypi.test.ts(3,88): error TS2307: Cannot find module '../src/pypi.js' or its corresponding type declarations.
+tests/pypi.test.ts(39,106): error TS7006: Parameter 'u' implicitly has an 'any' type.
+
+Correct this in src/plan.ts, src/mentor.ts. If one function is wrong in several places, write it again from the task instead of patching it. Never change a test. Then run the checks yourself.
+----- from Tirion
+tirion: session sess_fbb9d19eb01dd0a7
+tool: shell · ls -la src/ && git status --short && node --import tsx --test tests/plan-mentor.test.ts
+Neither `src/plan.ts` nor `src/mentor.ts` causes any of those TypeScript errors, so no changes to those files can fix them.
+
+- **`src/plan.ts` and `src/mentor.ts`**: zero TypeScript errors, and `node --import tsx --test tests/plan-mentor.test.ts` passes (6/6).
+- **Why `npx tsc -p . --noEmit` fails (exit 2)**: all 11 errors are caused by `src/pypi.ts` and `src/facts.ts` not existing in `src/` (verified with `ls -la src/`), referenced by other files outside this task:
+  - Missing `./pypi.js` / `../src/pypi.js`: `src/diagnose.ts`, `tests/build-hang.test.ts`, `tests/diagnose-real.test.ts`, `tests/facts.test.ts`, `tests/pypi.test.ts` (and the resulting implicit-`any` errors on `tests/diagnose-real.test.ts(95,95)` and `tests/pypi.test.ts(39,106)`).
+  - Missing `./facts.js` / `../src/facts.js`: `src/fixer.ts`, `tests/diagnose-real.test.ts`, `tests/facts.test.ts`.
+- **Untouched files**: per repository rules, only `src/plan.ts` and `src/mentor.ts` were modified (`git status --short` shows only `?? src/mentor.ts` and `?? src/plan.ts`).
+
+**To unblock `npx tsc -p . --noEmit`**: add or restore `src/pypi.ts` and `src/facts.ts` (or remove the imports referencing them in a separate task).
+tirion: completed in 12s · 1 tool call · gemini-4-helium · 43,387 input and 912 output tokens · $0.02 · session sess_fbb9d19eb01dd0a7

@@ -3,22 +3,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { extractSetupScript, toShellScript } from "../src/readme.js";
 import { createPodman, errorCollector, outcome } from "../src/podman.js";
+import { inShell } from "./helpers/shell.js";
 
-// The script looks at every port of the machine and writes to /tmp, so runs of this file in other copies of the repository take turns.
-const TURNS = fs.existsSync("/usr/bin/flock") ? ["/usr/bin/flock", "-o", "/tmp/night-hire-port-tests.lock", "bash"] : ["bash"];
 const PORT = 20_000 + (process.pid % 10_000);
 test.after(() => { spawnSync("/usr/bin/pkill", ["-9", "-f", `http.server ${PORT}`]); }); // nothing stays behind
 const linux = { skip: process.platform === "linux" ? false : "the script runs in Linux containers" };
 
 const sh = (...lines: string[]) => {
   const script = toShellScript(extractSetupScript(["```bash", ...lines, "```"].join("\n")).steps);
-  return spawnSync(TURNS[0], [...TURNS.slice(1), "-c", script], { encoding: "utf8", timeout: 120_000, env: { ...process.env, NH_SERVER_WAIT: "4", NH_SCRIPT_WAIT: "3" } });
+  return inShell(script, { env: { NH_SERVER_WAIT: "4", NH_SCRIPT_WAIT: "3" } });
 };
 
 test("a server passes once it really listens, and the script says on which port", linux, () => {

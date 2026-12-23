@@ -1,0 +1,61 @@
+===== 2026-12-23T08:30:52.255Z gemini-4-hydrogen
+----- to Tirion
+Build `src/readme/plan.ts` (which commands of a README a newcomer types, and in which order) and `src/readme/needs.ts` (what the README tells them to have first).
+Read `src/readme/types.ts`, `src/readme/command.ts`, `src/readme/blocks.ts`. Don't copy from the old `src/readme.ts`; write this from the task. The golden test holds 15 real READMEs with the exact plan for each: when one differs,
+read that README and find out which rule below you missed.
+
+## `src/readme/plan.ts`
+
+`extractSetupScript(readme, lang?: Lang): { steps: Step[]; findings: Finding[] }`. `lang` is the language of the container; without it, commands of both languages count.
+
+**Collect** every line of `codeLines` that `readCommand` accepts. No commands at all: use `numberedCommands`. Then drop `git clone ...`, and a plain `cd <folder>` (one word, no `/`) directly after it: the newcomer already is in
+the fresh clone.
+
+**Decide** for each command, in this order (`core` = `coreCommand(command)`):
+
+1. A heading above it, at any level, names a section a newcomer skips: the words deploy, deploying, deployment, production, evaluate, evaluation, benchmark(s), release, releasing, publish, publishing, contributing. Leave it out.
+2. It can't run in this container. Leave it out and note a finding (each kind once, severity `info`):
+   - docker, docker-compose, podman: `docker-step-skipped`, "Docker steps are not run inside the clean container; the plain setup path is tested instead"
+   - ollama: `local-model-step-skipped`, "Steps that need a local AI model (Ollama) are not run in the container"
+   - brew, choco, winget, scoop: `other-system-step-skipped`, "Commands for macOS or Windows package managers are not run on Linux"
+   - the other language's tools: `other-language-step-skipped`, "The other language's part of the project is not checked in this container". Node: npm, npx, yarn, pnpm, node, next, vite. Python: pip, pip3, python, uv, poetry,
+     pipenv, uvicorn, gunicorn, flask, streamlit, pytest, ruff, alembic, jupyter.
+   - curl or wget to localhost or 127.0.0.1: counts as a usage example (see 4).
+   After a Docker or Ollama step, commands that run something in the same section (the same headings) can't work either: they count as usage examples.
+3. `alternative`, and there is a step already: leave it out.
+4. What kind of step is it?
+   - test: pytest, python -m pytest, python -m unittest, npm/pnpm/yarn test or run test, ruff, flake8, mypy, tox
+   - server (a run step that has to open a port): uvicorn, gunicorn, hypercorn, flask run, streamlit run, jupyter notebook or lab, npm/pnpm/yarn dev, start, serve or preview (also after `run`), vite, next dev or start (also after
+     npx), `npx serve` and `npx http-server` (also with `--yes` or `-y`), python -m with uvicorn, gunicorn, http.server, flask or streamlit, python manage.py runserver
+   - run: `python <file>.py`, `python -m <module>`, `node <file>.js` (or .mjs, .cjs). Not setup.py, not `manage.py migrate`, not `-m venv`, `-m pip`, `-m en
+[… 16616 more characters: the files named in the task]
+----- from Tirion
+tirion: session sess_82e070e5ef6d932e
+tirion: provider retry 1 · provider at capacity · retrying in 3s · UNAVAILABLE: [503] This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tirion: stream stalled 12s · reconnected 2× · answered in 10s
+tool: read_slice
+tirion: provider retry 1 · provider at capacity · retrying in 2s · UNAVAILABLE: [503] This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+tool: write_file · src/readme/plan.ts
+tool: write_file · src/readme/needs.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/readme-plan.test.ts tests/readme-golden.test.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/readme-plan.test.ts tests/readme-golden.test.ts · failed: exit 1
+tool: read_tool_output · call_17876828381253715106
+tool: read_tool_output · call_17876828381253715106
+tool: read_tool_output · call_17876828381253715106
+tool: read_slice · tests/fixtures/readmes/linguistic-alpha.md
+tool: grep · your[-_]
+tool: grep · needs-secret
+tool: grep · <your
+tool: apply_patch · src/readme/plan.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/readme-plan.test.ts tests/readme-golden.test.ts
+tool: apply_patch · src/readme/plan.ts
+tool: shell · npx tsc -p . --noEmit && node --import tsx --test tests/readme-plan.test.ts tests/readme-golden.test.ts
+Built `src/readme/plan.ts` and `src/readme/needs.ts`:
+
+- `src/readme/plan.ts`: Implements `extractSetupScript(readme, lang?)` to collect commands via `codeLines`/`readCommand` (falling back to `numberedCommands`), drop `git clone` and an immediately following `cd <folder>`, filter skipped headings and container-incompatible steps with findings (`docker-step-skipped`, `local-model-step-skipped`, `other-system-step-skipped`, `other-language-step-skipped`), classify `setup`/`run`/`server`/`test` steps with `readyCheck.port`, limit run commands to the first run block up to its first server, deduplicate commands per directory, insert `envFileCommand` before the first run step (or at the end), and report `windows-only`, `usage-examples-skipped`, `needs-secret`, and `no-setup-steps`.
+- `src/readme/needs.ts`: Implements `postgresFor(readme, envExample?)` and `prerequisites(readme, steps, lang?)` using `prose` and `Step[]`.
+
+Verified with:
+- `npx tsc -p . --noEmit` (passed, exit code 0)
+- `node --import tsx --test tests/readme-plan.test.ts tests/readme-golden.test.ts` (28/28 tests passed)
+tirion: completed in 4m 21s · 15 tool calls · 5 files · gemini-4-hydrogen · 460,278 input and 28,196 output tokens · $0.67 · session sess_82e070e5ef6d932e
