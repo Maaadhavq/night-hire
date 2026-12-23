@@ -99,7 +99,7 @@ const rules: Rule[] = [
       if (lower.includes("cannot open shared object file")) {
         const idx = lower.indexOf("cannot open shared object file");
         const prefix = line.slice(0, idx);
-        const m = /([A-Za-z0-9_.-]+\.so(?:\.\d+)*)/.exec(prefix) || /([A-Za-z0-9_.-]+):/.exec(prefix);
+        const m = /([\w.-]{1,99}\.so(?:\.\d{1,9}){0,9})/.exec(prefix) || /([\w.-]{1,99}):/.exec(prefix);
         if (!m) return null;
         const x = m[1];
         return { summary: `Setup needs the system library \`${x}\`, which a clean machine doesn't have.` };
@@ -130,7 +130,7 @@ const rules: Rule[] = [
       } else if (lower.includes("command not found")) {
         const idx = lower.indexOf("command not found");
         const prefix = line.slice(0, idx).trim();
-        const m = /([^\s:]+)$/.exec(prefix);
+        const m = /([^\s:]{1,200})$/.exec(prefix);
         if (m) x = m[1];
       } else if (lower.includes(": not found")) {
         const idx = lower.indexOf(": not found");
@@ -230,17 +230,17 @@ const rules: Rule[] = [
     cause: "tests-fail",
     fixKind: "code",
     match(rawLine) {
-      const cleaned = rawLine.replace(/^[=\s]+|[=\s]+$/g, "").trim();
+      const cleaned = rawLine.replace(/^[=\s]{1,200}/, "").replace(/[=\s]{1,200}$/, "").trim();
       const lower = cleaned.toLowerCase();
       if (
         (/failed/.test(lower) || /errors/.test(lower)) &&
-        /\d+\s+(?:failed|errors)/.test(lower)
+        /\d\s{1,9}(?:failed|errors)/.test(lower)
       ) {
-        const summaryClean = cleaned.replace(/\s+in\s+\d+(?:\.\d+)?s(?:\s*\(.*?\))?$/, "");
+        const summaryClean = cleaned.replace(/\s{1,9}in\s{1,9}\d{1,9}(?:\.\d{1,9})?s(?:\s{0,9}\([^()]{0,40}\))?$/, "");
         return { summary: `Setup works, but the README's own test command fails on a clean machine (${summaryClean}).` };
       }
       if (cleaned.startsWith("Tests:") && cleaned.includes("failed")) {
-        const summaryClean = cleaned.replace(/\s+in\s+\d+(?:\.\d+)?s(?:\s*\(.*?\))?$/, "");
+        const summaryClean = cleaned.replace(/\s{1,9}in\s{1,9}\d{1,9}(?:\.\d{1,9})?s(?:\s{0,9}\([^()]{0,40}\))?$/, "");
         return { summary: `Setup works, but the README's own test command fails on a clean machine (${summaryClean}).` };
       }
       if (cleaned.includes("npm ERR! Test failed") || cleaned.includes("npm error Test failed")) {
@@ -341,7 +341,7 @@ function diagnoseText(text: string, stdoutTail: string, timedOut: boolean): { ca
 
 function findFingerprintLine(text: string, resolvedErrorLine: string | null): string {
   if (resolvedErrorLine) {
-    return resolvedErrorLine.replace(/\s*\(\d+\s+times\)\s*$/, "").replace(/\d/g, "");
+    return resolvedErrorLine.replace(/\s{0,9}\(\d{1,9}\s{1,9}times\)\s{0,9}$/, "").replace(/\d/g, "");
   }
   const oldWords = [
     "failed to build", "requires a different python", "no matching distribution found", "maturin", "pg_config executable not found", "metadata-generation-failed",
@@ -355,11 +355,11 @@ function findFingerprintLine(text: string, resolvedErrorLine: string | null): st
     return oldWords.some((w) => ll.includes(w));
   });
   if (oldLine) {
-    return oldLine.replace(/\s*\(\d+\s+times\)\s*$/, "").replace(/\d/g, "");
+    return oldLine.replace(/\s{0,9}\(\d{1,9}\s{1,9}times\)\s{0,9}$/, "").replace(/\d/g, "");
   }
   const ruleLine = lines.find((l) => rules.some((rule) => rule.match(l, text)));
   if (ruleLine) {
-    return ruleLine.replace(/\s*\(\d+\s+times\)\s*$/, "").replace(/\d/g, "");
+    return ruleLine.replace(/\s{0,9}\(\d{1,9}\s{1,9}times\)\s{0,9}$/, "").replace(/\d/g, "");
   }
   return "";
 }
