@@ -49,7 +49,7 @@ function parseReadme(readme: string): { blocks: RawBlock[]; proseLines: string[]
       continue;
     }
 
-    const openMatch = /^\s*(~{3,}|`{3,})(.*)$/.exec(line);
+    const openMatch = /^\s{0,99}(~{3,99}|`{3,99})(.*)$/.exec(line);
     if (openMatch) {
       const char = openMatch[1][0];
       const len = openMatch[1].length;
@@ -73,7 +73,7 @@ function parseReadme(readme: string): { blocks: RawBlock[]; proseLines: string[]
       continue;
     }
 
-    const headingMatch = /^(#{1,6})\s+(.+)$/.exec(trimmedLine);
+    const headingMatch = /^(#{1,6})\s+(\S.*)$/.exec(trimmedLine);
     if (headingMatch) {
       const lvl = headingMatch[1].length;
       const title = headingMatch[2].trim();
@@ -239,7 +239,7 @@ export function numberedCommands(readme: string): Command[] {
   }
 
   const results: Command[] = [];
-  const numRegex = /^\s*\d+[\.\)]\s+(.*)$/;
+  const numRegex = /^\s{0,99}\d{1,9}[.)]\s{1,99}(.*)$/;
   const codeRegex = /`([^`]+)`/g;
 
   for (const line of proseLines) {
@@ -266,7 +266,7 @@ export function numberedCommands(readme: string): Command[] {
 
 export function envFileCommand(readme: string): string | null {
   const text = prose(readme);
-  const regex = /\b(?:copy|rename|duplicate)\b[^.!?\n]*?(`?[A-Za-z0-9._-]+(?:example|sample|template|env)[A-Za-z0-9._-]*`?)[^.!?\n]*?\b(?:to|as)\s+(`?[A-Za-z0-9._-]+`?)/gi;
+  const regex = /\b(?:copy|rename|duplicate)\b[^.!?\n]{0,99}?(`?[\w.-]{1,99}(?:example|sample|template|env)[\w.-]{0,99}`?)[^.!?\n]{0,99}?\b(?:to|as)\s{1,9}(`?[\w.-]{1,99}`?)/gi;
 
   let match: RegExpExecArray | null;
   while ((match = regex.exec(text)) !== null) {
