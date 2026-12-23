@@ -45,10 +45,10 @@ const run = (cmd, args, seconds, live, idle = seconds) => new Promise((done) => 
   const child = spawn(cmd, args, { cwd: REPO, stdio: ["ignore", "pipe", "pipe"], detached: true });
   let out = "", rest = "", quiet;
   const stop = (why) => { out += `\n(stopped: ${why})`; try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ } };
-  const listen = () => { clearTimeout(quiet); quiet = setTimeout(stop, idle * 1000, "no answer"); };
-  listen();
+  const listen = (d) => { clearTimeout(quiet); quiet = setTimeout(stop, (/at capacity/.test(d) ? Math.min(idle, 80) : idle) * 1000, "no answer"); }; // Tirion may hang after a busy model's answer
+  listen("");
   const keep = (d) => {
-    listen();
+    listen(String(d));
     out = (out + d).slice(-400_000);
     if (!live) return;
     const lines = (rest + d).split("\n");
