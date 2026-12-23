@@ -41,6 +41,16 @@ Each tool opens the job (`openJob(fp, ops, event)`), calls its function and retu
   `durability: "sync"`, every checkpoint saved with `saveJson`; and `maxSupersteps: 200`. When it resumes, first log (with the job's `log`) `RESUME`,
   `continued the fix <fp> after "<last finished step>"; skipped <n> finished step(s): branch, tirion`, naming each step once and without `input`.
 
+Its parts, in this order. No function is longer than about 25 lines:
+
+1. `STEPS`, the table: one row per step with its name, a description ("Fixer: one headless Tirion session edits the branch; the crew commits it.") and its function from the other files. `LOOPS`: how many passes `guard`, `new_hires` and `sonarqube` get.
+2. `fixWorkflow()`: makes the steps and the edges from these two tables, in one loop over the rows. The `go` edge of a row leads to the next row (the last one to `out`), its `stop` edge to `out` with the id `<name>-stop`; a row in `LOOPS` also gets its loop edge to `tirion`.
+3. `fixTools(ops, event)`: one Omega tool per row; all six do the same around their function.
+4. `checkpointFile(fp)`, `unfinished`, `forgetFlow`, `goesOn`.
+5. `runFlow`: tools, runner, then `run` or `resume`.
+
+Omega's types are stricter than its API: cast an argument to `any` where the types complain, as `src/runner.ts` does.
+
 ## `src/fixer.ts`, new
 
 - Re-export what others import from here: type `FixOps`; `fixTask`, `stepCheck`; `describeChange`; `dailyQuotaUsedUp`, `fixModels`, `overloaded`, `perMinuteWait`, `tirionBudget`; `networkHiccup`.
