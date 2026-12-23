@@ -357,5 +357,6 @@ if (start < 0) throw new Error(`no task ${from} in ${trackFile}`);
 const todo = arg("only") ? [tasks[start]] : tasks.slice(start);
 const finished = done(), isBuilt = (task) => finished.includes(title(task));
 const next = todo.find((task) => !isBuilt(task)); // a hint is about the first part that isn't built yet
+if (next && process.argv.includes("--edit")) next.edits = true; // its draft is good: small corrections, not a new file
 for (const task of todo) if (!(await build(task, task === next ? arg("hint") : undefined))) process.exit(3);
 say(`all ${todo.length} task(s) of ${trackFile} are built`);
