@@ -112,6 +112,8 @@ function promptFor(task, hint) {
     ...(hint ? [`A hint from the reviewer: ${hint}`] : []),
     "## Files you need",
     ...shown,
+    // A small model follows the end of a long message best, and every look around sends all of it again: that eats the free tokens per minute.
+    `## Begin\n\nYou have about 12 tool calls for all of this: one to write each file, the others to run the tests and to correct. Spend none on reading or searching: everything above is current and complete, and older versions in this repository differ from the task on purpose. Your first tool call writes ${task.writes.find((f) => !fs.existsSync(path.join(REPO, f))) ?? task.writes[0]}, complete.`,
   ].join("\n\n");
 }
 
