@@ -56,6 +56,6 @@ Files live in `path.join(workDir, "fixes")` (`workDir` from `../paths.js`).
   sudo, apt, pip, npm, npx, python, uv, export or cp), else `README: make the setup steps clearer`. A README that is a new file:
   `add a README with setup steps`.
 - Nothing of that: `change app.py, b.py` with the changed files.
-- Join different parts with ", ", never name the same change twice, at most 4 of them and at most 110 characters: leave whole parts out at the end instead of cutting one in two.
+- Join different parts with ", ", never name the same change twice, at most 4 of them and at most 110 characters: leave whole parts out at the end instead of cutting one in two (only a first part that is too long by itself is cut).
 
 Tests: `node --import tsx --test tests/fix-models.test.ts tests/fix-change.test.ts`

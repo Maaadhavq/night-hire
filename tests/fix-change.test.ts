@@ -25,5 +25,6 @@ test("the title never gets long", () => {
   const many = Array.from({ length: 9 }, (_, i) => `+a-rather-long-package-name-${i}==1.0.0`);
   const title = describeChange(diff("requirements.txt", ...many));
   assert.equal(title, "add a-rather-long-package-name-0==1.0.0, add a-rather-long-package-name-1==1.0.0", "whole parts only");
-  assert.ok(describeChange(diff("requirements.txt", `+${"x".repeat(200)}==1`)).length <= 110);
+  const one = describeChange(diff("requirements.txt", `+${"x".repeat(200)}==1`));
+  assert.ok(one.startsWith("add xxx") && one.length <= 110, "a single long part is cut, not left out");
 });
