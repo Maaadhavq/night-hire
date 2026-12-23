@@ -190,9 +190,21 @@ function goOn(task) {
 
 /** The free models left, the next one to use first. One that is used up is taken out, one that is overloaded goes to the end. */
 const order = [...new Set([arg("model") ?? MODELS[0], ...MODELS])];
-const gone = new Set(); // used up for today
-const helpers = () => STRONG.filter((m) => !order.includes(m) && !gone.has(m));
-/** Keeps one Tirion session going over limits and permission questions. False: no free model is left. */
+const gone = new Map(); // when a model said that its free requests of the day are used up
+/** Google lets a few more through now and then: in small sessions, where a file is one request, a used-up model is asked again after five minutes. */
+const isGone = (m) => gone.has(m) && (!SMALL || Date.now() - gone.get(m) < 5 * 60_000);
+const helpers = () => STRONG.filter((m) => !order.includes(m) && !isGone(m));
+/** Fills `order` with the models that may have a free request. False: none is left for today. */
+async function untilFree(task, models) {
+  for (let minute = 0; minute <= (SMALL && models.length ? 60 : 0); minute++) {
+    order.splice(0, order.length, ...new Set(models.filter((m) => !isGone(m))));
+    if (order.length) return true;
+    if (minute === 0 && SMALL) say(`${task.id} no model has a free request now: asking again in a few minutes`);
+    await sleep(SMALL ? 60 : 0);
+  }
+  say(`${task.id} no free model is left for today`);
+  return false;
+}
 /** A tiny question first: a model that is overloaded refuses it at once, and the real request isn't wasted. */
 async function answers(model, times) {
   const body = JSON.stringify({ contents: [{ parts: [{ text: "Say yes." }] }], generationConfig: { maxOutputTokens: 8 } });
@@ -206,6 +218,7 @@ async function answers(model, times) {
   }
   return false;
 }
+/** Keeps one Tirion session going over limits and permission questions. False: no free model is left. */
 async function work_on(state, text) {
   let said = text, waits = 0, nudges = 0, retries = 0, held = null, free = () => {};
   const mine = async () => { // kept while it waits for a limit: another session would only use up the next minute
@@ -231,8 +244,8 @@ async function work_on(state, text) {
       if (t.ok) return true;
       const wait = minuteLimit(t.tail);
       if (usedUp(t.tail)) {
-        gone.add(order.shift());
-        if (order.length === 0) { say(`${state.task.id} no free model is left for today`); return false; }
+        gone.set(order.shift(), Date.now());
+        if (order.length === 0 && !(await untilFree(state.task, state.models ?? []))) return false;
         goOnWithNext("has used up its free quota for today");
       } else if (wait !== null && waits++ < 25) {
         say(`${state.task.id} per-minute limit: waiting ${wait} s`);
@@ -352,10 +365,9 @@ async function buildInSteps(state, hint, wrong, finish) {
   const { task } = state;
   const touched = () => git("status", "--porcelain", "-uall", "--", ...task.writes).out.trim() !== "";
   const step = async (models, textFor, tools, requests) => {
-    order.splice(0, order.length, ...new Set(models.filter((m) => !gone.has(m))));
-    if (order.length === 0) { say(`${task.id} no free model is left for today`); return false; }
+    if (!(await untilFree(task, models))) return false;
     const patience = tools.length === 1 || isLocal(order[0]) ? 330 : 75; // a whole file takes Gemma three minutes
-    Object.assign(state, { session: null, model: order[0], textFor, tools, requests, patience });
+    Object.assign(state, { session: null, model: order[0], models, textFor, tools, requests, patience });
     const head = git("rev-parse", "HEAD").out.trim(), text = textFor(order[0]);
     say(`${task.id} ${tools.length === 1 ? "one new file" : "a correction"}: ${text.length} characters for Tirion, ${order[0]}`);
     const went = await work_on(state, text);
