@@ -17,7 +17,7 @@ Facts for Tirion, which works without a network. Call `factsFor` with `cause`, `
 4. `takeSession(nightId)` says no: log `FIX`, `Tirion's budget for tonight (<n> sessions) is used up; <fp> goes to the morning report`, save the record with status `needs-you` and the
    reason `Tirion budget for the night used up`, answer `stop`.
 5. Log `FIX`. A first turn: `Tirion is fixing <fp>: <summary, else cause>` (for a ticket: `Tirion is fixing <fp> (a first ticket): …`). A later turn:
-   `Tirion gets another try at <fp>, with what the last new hire hit`, or `… what the guard refused`, or `… what SonarQube found`, by who sent it back.
+   `Tirion gets another try at <fp>, with what the last new hire hit`, or `… with what the guard refused`, or `… with what SonarQube found`, by who sent it back.
 6. The task. A ticket: `ticketTask`, with the feedback on later turns. A failed setup, first turn: `fixTask` with the end of the error output and the facts. The output is in the check's
    checkpoint: `loadJson(checkpointPath(failure.runId), null)?.state?.nodes?.attempt?.content` has `errors`, `stdoutTail`, `stderrTail` (all may be missing). The end of the error output is
    `errors` (when not empty) under the words "The errors, most frequent first:" and then "The last lines:", then the last 1000 characters of stdout and the last 1200 of stderr.

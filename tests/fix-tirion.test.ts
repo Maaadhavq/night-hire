@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nh-tirion-"));
 process.env.NIGHT_HIRE_WORK_DIR = path.join(tmp, "work");
@@ -14,6 +15,8 @@ const { headSha, git, lastTurn, sendBack } = await import("../src/fix/job.js");
 const { isResting } = await import("../src/fix/models.js");
 const { loadRecord, countFix } = await import("../src/fix/records.js");
 const { tirionTurn } = await import("../src/fix/tirion.js");
+const { checkpointPath } = await import("../src/runner.js");
+const { saveJson } = await import("../src/state.js");
 
 const raise = (dir: string) => setFile(dir, "requirements.txt", "pydantic==2.12.0\n");
 const start = async (name: string, fp: string) => {
@@ -65,6 +68,48 @@ test("Tirion's own files never get into the commit, and keys never into the reco
   await tirionTurn(job);
   assert.equal(git(job, "show", "--name-only", "--format=", "HEAD").out.trim(), "requirements.txt");
   assert.equal(loadRecord("c00000000004").tirionTail, "used [key] and [key]");
+});
+
+test("what the check saw: all of it for the lookups, the end of it for Tirion", async () => {
+  const { w, job } = await start("facts", "c00000000008");
+  const content = { errors: "2x AnError: boom", stdoutTail: `OUT-START ${"o".repeat(2000)} OUT-END`, stderrTail: `error: failed-wheel-build-for-install\n╰─> pydantic-core\n${"e".repeat(3000)} ERR-END` };
+  saveJson(checkpointPath(job.state.failure.runId), { state: { nodes: { attempt: { content } } } });
+  w.turns = [raise];
+  await tirionTurn(job);
+  const { task } = w.asked[0];
+  assert.match(task, /The errors, most frequent first:\n2x AnError: boom\s+The last lines:/);
+  assert.ok(task.includes("OUT-END") && task.includes("ERR-END"), task);
+  assert.ok(!task.includes("OUT-START") && !task.includes("failed-wheel-build"), task);
+  assert.match(task, /Facts, checked just now: /);
+  assert.ok(w.events.some((e) => e.startsWith("FIX looked up for Tirion: ")), w.events.join("\n"));
+});
+
+test("why it gets another try, in words; and a commit of Tirion's own is a change too", async () => {
+  const { w, job } = await start("words", "c00000000009");
+  raise(job.dir);
+  await commitTurn(job, 1);
+  for (const [by, what] of [["guard", "the guard refused"], ["sonarqube", "SonarQube found"], ["new hires", "the last new hire hit"]] as const) {
+    sendBack(job, { by, progress: true, feedback: `feedback by ${by}` });
+    w.turns = [(dir) => { setFile(dir, "notes.txt", by); for (const args of [["add", "."], ["commit", "-qm", "my own"]]) spawnSync("git", ["-C", dir, ...args]); }];
+    assert.deepEqual(await tirionTurn(job), { next: "go" });
+    assert.ok(w.events.includes(`FIX Tirion gets another try at c00000000009, with what ${what}`), w.events.join("\n"));
+    assert.ok(w.asked.at(-1).task.includes(`feedback by ${by}`));
+  }
+  assert.equal(lastTurn(job), 4);
+});
+
+test("an overloaded model rests and the next one goes on; a permission question is answered; no key gets into the log", async () => {
+  const other = "night-20261225-0200", w = world(tmp, "busy", { "requirements.txt": "pydantic==2.10.4\n" });
+  const job = await jobIn(w, "c0000000000a", {}, { nightId: other });
+  w.turns = [
+    () => ({ status: "failed", stdoutTail: "UNAVAILABLE: 503 This model is currently experiencing high demand." }),
+    () => ({ status: "failed", stdoutTail: "tirion requested permission: shell" }),
+    (dir) => { raise(dir); return { status: "failed", durationMs: 61_000, stdoutTail: "wrote it\nerror: limit reached with AIzaSyFAKEFAKEFAKEFAKEFAKE_1\nbye" }; },
+  ];
+  assert.deepEqual(await tirionTurn(job), { next: "go" });
+  assert.deepEqual(w.asked.map((a) => [a.model, a.resume]), [["gemini-3.5-flash-lite", undefined], ["gemini-3.1-flash-lite", undefined], ["gemini-3.1-flash-lite", "sess_2"]]);
+  assert.deepEqual(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"].map((m) => isResting(other, m)), [true, false]);
+  assert.ok(w.events.includes("FIX Tirion stopped (failed) after 61 s: error: limit reached with [key]"), w.events.join("\n"));
 });
 
 test("no change: the failure goes to a person", async () => {
