@@ -20,6 +20,11 @@ const STRONG = (process.env.NH_BUILD_STRONG ?? "gemini-4-hydrogen,gemini-3.6-fla
 const EFFORT = process.env.NH_BUILD_EFFORT ?? "medium";
 const ROUNDS = Number(process.env.NH_BUILD_ROUNDS ?? 6);
 const SECOND = Number(process.env.NH_BUILD_SECOND_MS ?? 1000); // the rehearsal makes waiting short
+/** Small sessions: our own short instructions, only the tools a step needs, and one file or one correction per session. A request then has
+ *  4,000 to 12,000 tokens instead of 30,000: that fits the free limit of Gemma (16,000 a minute), and a part needs few requests. */
+const SMALL = process.env.NH_BUILD_SMALL === "1";
+/** In small sessions: better models that write the new files, as long as they have free requests. MODELS then make the corrections. */
+const WRITERS = (process.env.NH_BUILD_WRITERS ?? "").split(",").filter(Boolean);
 const trackFile = process.argv[2];
 const work = path.join(os.homedir(), ".night-hire", "build", path.basename(REPO));
 fs.mkdirSync(work, { recursive: true });
@@ -103,6 +108,8 @@ function exportsOf(file) {
 }
 /** Types and tests of one task in one command, so that they cost one request. */
 const oneCheck = (task) => `npx tsc -p . --noEmit; node --import tsx --test ${(task.tests.length ? task.tests : ["*.test.ts"]).map(testPath).join(" ")}`;
+/** None of the task's files is there yet: the first turn only writes them, and the build script runs the types and the tests. */
+const isNew = (task) => !task.edits && task.writes.every((f) => !fs.existsSync(path.join(REPO, f)));
 function promptFor(task, hint) {
   const files = [...(task.reads ?? []), ...task.tests.map(testPath), ...(task.brings ?? []).filter((b) => b.endsWith(".ts")).map(testPath)];
   const block = (title, text) => `### ${title}\n\`\`\`\n${text.trimEnd()}\n\`\`\``;
@@ -110,15 +117,17 @@ function promptFor(task, hint) {
   return [
     fs.readFileSync(path.join(REPO, "docs", "tirion-prompts", task.spec), "utf8").trim(),
     `Files you write: ${task.writes.join(", ")}`,
-    `How to work: ${task.edits ? "change only what the task names, with small edits (apply_patch)" : "write each file whole, in one go"}. Then run the types and the tests of this task, and correct what fails. Don't run the other tests: the build script does that after you. The rules for this repository are in AGENTS.md. The files you need are below, so don't search for them; read others only when something is missing.`,
+    `How to work: ${task.edits ? "change only what the task names, with small edits (apply_patch)" : "write each file whole, in one go"}. ${isNew(task) ? "The build script runs the types and the tests after you." : "Then run the types and the tests of this task, and correct what fails. Don't run the other tests: the build script does that after you."} The rules for this repository are in AGENTS.md. The files you need are below, so don't search for them; read others only when something is missing.`,
     ...(hint ? [`A hint from the reviewer: ${hint}`] : []),
     "## Files you need",
     ...shown,
     // A small model follows the end of a long message best. Every answer of the model is one of its free requests of the day, and sends all of this again.
-    `## Begin\n\nEvery answer of yours is one request, and the free requests of the day are nearly used up: plan for about six. ${task.edits
-      ? `1: read_slice of ${task.writes.join(" and ")}, because apply_patch asks for it. 2: all edits, in one answer. 3`
-      : `${task.writes.map((f, k) => `${k + 1}: write ${f}, complete, in an answer of its own.`).join(" ")} ${task.writes.length + 1}`}: \`${oneCheck(task)}\`, as one command. Then correct what fails, and the same command again. `
-      + "No answer goes into reading or searching: everything above is current and complete, and older versions in this repository differ from the task on purpose. No `git status`, no diff, no summary: stop when the command passes.",
+    `## Begin\n\nEvery answer of yours is one request, and the free requests of the day are nearly used up. ${isNew(task)
+      ? `${task.writes.map((f, k) => `${k + 1}: write ${f}, complete, in an answer of its own.`).join(" ")} Then stop: the build script runs the types and the tests and comes back with what fails. The one tool for this is write_file; `
+      : `Plan for about six. ${task.edits
+        ? `1: read_slice of ${task.writes.join(" and ")}, because apply_patch asks for it. 2: all edits, in one answer. 3`
+        : `${task.writes.map((f, k) => `${k + 1}: write ${f}, complete, in an answer of its own.`).join(" ")} ${task.writes.length + 1}`}: \`${oneCheck(task)}\`, as one command. Then correct what fails, and the same command again. Stop when it passes. No \`git status\`, no diff; `}`
+      + "no answer goes into reading or searching: everything above is current and complete, and older versions in this repository differ from the task on purpose. No summary at the end.",
   ].join("\n\n");
 }
 
@@ -143,13 +152,17 @@ async function myTurn(model) {
 }
 async function tirion(state, text) {
   const how = state.session ? ["--resume", state.session] : ["--mode", "build"];
+  // The message holds all the files it needs. A small model would still go on reading until its requests are used up: for new files it gets the one tool that writes.
+  const tools = state.tools ?? (isNew(state.task) ? ["write_file"] : ["read_slice", "write_file", "apply_patch", "shell", "read_tool_output"]);
+  const small = SMALL ? ["--instructions-file", path.join(INBOX, "instructions.md")] : [];
   const began = Date.now();
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", "google",
-    "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "16",
-    ...["grep", "glob", "list_dir", "definition_search"].flatMap((t) => ["--deny-tool", t]), "-C", REPO], 2400, // the message holds all the files it needs
+    "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", String(state.requests ?? 16), ...small,
+    ...tools.flatMap((t) => ["--allow-tool", t]), "-C", REPO], 2400,
     (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, 200);
   const out = clean(r.out);
   state.session = /sess_[a-z0-9]+/.exec(out)?.[0] ?? state.session;
+  if (state.session) state.sessions.add(state.session);
   state.said += `\n===== ${new Date().toISOString()} ${state.model}\n----- to Tirion\n${text.length > 3000 ? `${text.slice(0, 3000)}\n[… ${text.length - 3000} more characters: the files named in the task]` : text}\n----- from Tirion\n${out.trim()}\n`;
   fs.writeFileSync(path.join(work, `${state.task.id}.log`), state.said);
   const calls = /\b(\d{1,5}) tool calls?/.exec(out)?.[1] ?? "?";
@@ -159,6 +172,7 @@ async function tirion(state, text) {
 
 /** What a session hears after a pause. A small model follows the last message, so that one names the next step. */
 function goOn(task) {
+  if (SMALL) return "Go on with the step the first message names.";
   const missing = task.writes.filter((f) => !git("status", "--porcelain", "-uall", "--", f).out.trim());
   if (!missing.length) return "Go on where you stopped.";
   return `Nothing is written yet: ${missing.join(" and ")}. ${task.edits ? "Your next answer reads the place to change, the one after it makes all edits" : `Your next answer writes ${missing[0]}, complete, from the task above`}. No reading, no searching, no tests before that.`;
@@ -180,7 +194,7 @@ async function work_on(state, text) {
   const goOnWithNext = (why) => {
     say(`${state.task.id} ${state.model} ${why}; a new session goes on with ${order[0]}`);
     Object.assign(state, { model: order[0], session: null });
-    said = `${state.prompt}\n\nAn earlier session was cut off. Files of this task that are already there are its work: read them first and go on from there.`;
+    said = state.textFor ? state.textFor(state.model) : `${state.prompt}\n\nAn earlier session was cut off. Files of this task that are already there are its work: read them first and go on from there.`;
   };
   try {
     for (;;) {
@@ -270,44 +284,114 @@ async function check(task) {
 // ---------------------------------------------------------------- one task
 
 const title = (task) => `Tirion: ${task.what} (task ${task.id})`;
+const firstLine = (wrong) => wrong.split("\n").find((l) => /error TS|✖ (?!failing)|missing/.test(l))?.trim().slice(0, 170) ?? wrong.slice(0, 170);
+
+/** How many characters fit into a message: Gemma's free limit is 16,000 tokens a minute, for the message and what Tirion adds to it. */
+const room = (model) => (model.startsWith("gemma") ? 38_000 : 200_000);
+/** The files a step needs, the most important first. One that is too long for this model is shown by what it exports, or left out. */
+function filesFor(task, space) {
+  const read = (f) => fs.readFileSync(path.join(REPO, f), "utf8").trimEnd();
+  const whole = [...task.tests.map(testPath), ...(task.brings ?? []).filter((b) => b.endsWith(".ts")).map(testPath), ...(task.reads ?? [])];
+  const heads = [...task.writes.filter((f) => fs.existsSync(path.join(REPO, f))), ...(task.api ?? [])];
+  const out = [];
+  const add = (heading, text) => {
+    const block = `### ${heading}\n\`\`\`\n${text}\n\`\`\``;
+    if (block.length > space) return false;
+    space -= block.length;
+    return out.push(block) > 0;
+  };
+  const short = (f) => add(`${f} (only what it exports)`, exportsOf(f));
+  heads.forEach(short); // short, and the imports depend on them
+  for (const f of whole) if (!add(f, read(f)) && !short(f)) say(`${task.id} ${f} doesn't fit into the message`);
+  return out;
+}
+const pageOf = (task) => fs.readFileSync(path.join(REPO, "docs", "tirion-prompts", task.spec), "utf8").trim();
+function fileText(task, file, hint, model) {
+  const parts = [pageOf(task), ...(hint ? [`A hint from the reviewer: ${hint}`] : [])];
+  const begin = `## Begin\n\nThis step writes one file of the task: ${file}, complete, with write_file. ${task.writes.length > 1 ? `The other file${task.writes.length > 2 ? "s" : ""} (${task.writes.filter((f) => f !== file).join(", ")}) get${task.writes.length > 2 ? "" : "s"} a step of its own.` : ""} Then stop.`;
+  return [...parts, "## Files you need", ...filesFor(task, room(model) - parts.join("").length - begin.length - 200), begin].join("\n\n");
+}
+function repairText(task, wrong, hint, model) {
+  const parts = hint ? [`${task.writes.join(" and ")} ${task.writes.length > 1 ? "are" : "is"} there already, from the task "${task.what}". The reviewer names what to change:\n\n${hint}`]
+    : [pageOf(task), `The files of this task are there already: ${task.writes.join(", ")}.`, ...(wrong ? [`What is wrong now:\n\n${wrong.slice(0, 5000)}`] : [])];
+  const begin = "## Begin\n\n1: read_slice of the file you have to change, whole. 2: all corrections with apply_patch, in one answer. Then stop. Change only what is named here; everything else in the file stays as it is. Never change a test.";
+  const files = hint ? [] : filesFor(task, room(model) * 0.6 - parts.join("").length - begin.length - 200); // the rest is for the file it reads
+  return [...parts, ...(files.length ? ["## Files you need", ...files] : []), begin].join("\n\n");
+}
+/** One file or one correction per session, until the types and all tests pass. */
+async function buildInSteps(state, hint, wrong, finish) {
+  const { task } = state;
+  const touched = () => git("status", "--porcelain", "-uall", "--", ...task.writes).out.trim() !== "";
+  const step = async (models, textFor, tools, requests) => {
+    order.splice(0, order.length, ...new Set(models.filter((m) => !gone.has(m))));
+    if (order.length === 0) { say(`${task.id} no free model is left for today`); return false; }
+    Object.assign(state, { session: null, model: order[0], textFor, tools, requests });
+    const head = git("rev-parse", "HEAD").out.trim(), text = textFor(order[0]);
+    say(`${task.id} ${tools.length === 1 ? "one new file" : "a correction"}: ${text.length} characters for Tirion, ${order[0]}`);
+    const went = await work_on(state, text);
+    if (went) tidy(task, head);
+    return went;
+  };
+  for (let round = 1; round <= 2 * ROUNDS; round++) {
+    const missing = task.writes.find((f) => !fs.existsSync(path.join(REPO, f)));
+    if (missing) {
+      if (!(await step([...WRITERS, ...MODELS], (m) => fileText(task, missing, hint, m), ["write_file"], 1))) return false;
+      wrong = null;
+      if (task.writes.some((f) => !fs.existsSync(path.join(REPO, f)))) continue;
+      hint = undefined;
+    } else if (wrong || hint || !touched()) {
+      const [now, words] = [wrong, hint];
+      if (!(await step(MODELS, (m) => repairText(task, now, words, m), ["read_slice", "apply_patch", "write_file"], 8))) return false;
+      hint = undefined;
+    }
+    wrong = await check(task);
+    if (!wrong && touched()) return finish(round);
+    say(`${task.id} round ${round} is red: ${wrong ? firstLine(wrong) : "nothing was changed"}`);
+  }
+  say(`${task.id} STILL RED after ${2 * ROUNDS} small sessions: stopping here for a review`);
+  return false;
+}
 async function build(task, hint) {
   const subject = title(task);
   if (done().includes(subject)) { say(`${task.id} is built already`); return true; }
+  if (SMALL) task.files = { ...task.files, "instructions.md": path.join("docs", "tirion-prompts", "instructions.md") };
   bring(task);
   for (const m of STRONG) if (!MODELS.includes(m) && order.includes(m)) order.splice(order.indexOf(m), 1); // they helped with the task before
   if (task.strong) order.unshift(...helpers());
   if (order.length === 0) { say(`${task.id} no free model is left for today`); return false; }
   const already = git("status", "--porcelain", "-uall", "--", ...task.writes).out.trim();
-  const state = { task, model: order[0], session: null, said: "", prompt: promptFor(task, hint) };
+  const state = { task, model: order[0], session: null, sessions: new Set(), said: "", prompt: promptFor(task, hint) };
   const finish = (rounds) => {
     const log = path.join("docs", "tirion-sessions", `${task.spec.replace(/\.md$/, "")}.log`);
     fs.mkdirSync(path.join(REPO, path.dirname(log)), { recursive: true });
     fs.writeFileSync(path.join(REPO, log), state.said.trimStart());
-    commit([...task.writes, log], subject, `Task: docs/tirion-prompts/${task.spec}\nTirion session: ${state.session}\nModel: ${state.model}\nRounds: ${rounds}`);
+    commit([...task.writes, log], subject, `Task: docs/tirion-prompts/${task.spec}\nTirion session: ${[...state.sessions].join(", ") || state.session}\nModel: ${[...new Set([...state.said.matchAll(/^=====\s\S+ (\S+)$/gm)].map((m) => m[1]))].join(", ")}\nRounds: ${rounds}`);
     say(`${task.id} GREEN after ${rounds} round(s): committed ${git("log", "-1", "--format=%h").out.trim()}`);
     return true;
   };
-  let text = state.prompt;
+  let text = state.prompt, wrong = null;
   if (already) { // this script was stopped while Tirion was at work: its log goes on, and perhaps the files are done
     const earlier = path.join(work, `${task.id}.log`);
     if (fs.existsSync(earlier)) state.said = fs.readFileSync(earlier, "utf8");
     const sessions = [...state.said.matchAll(/sess_[a-z0-9]+/g)].map((m) => m[0]), models = [...state.said.matchAll(/^=====\s\S+ (\S+)$/gm)].map((m) => m[1]);
-    const wrong = await check(task);
-    if (!wrong && sessions.length) {
+    sessions.forEach((id) => state.sessions.add(id));
+    wrong = await check(task);
+    if (!wrong && sessions.length && !(SMALL && hint)) {
       Object.assign(state, { session: sessions.at(-1), model: models.at(-1) });
       return finish(new Set(sessions).size);
     }
     text += "\n\nAn earlier session wrote the files of this task. Read them first and go on from there.";
     if (wrong) text += ` What is still wrong:\n\n${wrong}`;
   }
+  if (SMALL) return buildInSteps(state, hint, wrong, finish);
   say(`${task.id} ${task.what}: ${state.prompt.length} characters for Tirion, ${state.model}`);
   for (let round = 1; round <= ROUNDS; round++) {
     const head = git("rev-parse", "HEAD").out.trim();
     if (!(await work_on(state, text))) return false;
     const foreign = tidy(task, head);
-    const wrong = await check(task);
+    wrong = await check(task);
     if (!wrong) return finish(round);
-    say(`${task.id} round ${round} is red: ${wrong.split("\n").find((l) => /error TS|✖ (?!failing)|missing/.test(l))?.trim().slice(0, 170) ?? wrong.slice(0, 170)}`);
+    say(`${task.id} round ${round} is red: ${firstLine(wrong)}`);
     const better = round === 3 ? helpers() : [];
     if (better.length) {
       order.unshift(...better);
