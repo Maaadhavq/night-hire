@@ -266,3 +266,10 @@
 2026-12-23 19:55:20 IST  SKIP      mandate-retry-sequencer   -           fix e85d98d56a4f already handed to you
 2026-12-23 19:55:20 IST  WAIT      -                         -           round 1 done (39 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 19:55 IST
 2026-12-23 19:55:30 IST  WAIT      -                         -           round 2 done (0 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 20:05 IST
+2026-12-23 20:05:57 IST  TICKET    job-finder                -           first ticket for the new hire: Add "<th>" headers to this "<table>". (Web:S5256, web/index.html line 114)
+2026-12-23 20:05:59 IST  FIX       job-finder                -           Tirion is fixing 5d74be6928be (a first ticket): Add "<th>" headers to this "<table>".
+2026-12-23 20:07:01 IST  FIX       job-finder                -           gemma-4-26b-a4b-it's per-minute limit: waiting 64 s, then the same Tirion session goes on
+2026-12-23 20:09:01 IST  FIX       job-finder                -           gemma-4-26b-a4b-it stays at its per-minute limit; Tirion continues on the next model
+2026-12-23 20:09:01 IST  FIX       job-finder                -           no free model can take 5d74be6928be right now; it is tried again with this repo's next check
+2026-12-23 20:09:01 IST  WAIT      -                         -           round 3 done (0 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 20:19 IST
+2026-12-23 20:19:27 IST  WAIT      -                         -           round 4 done (0 checks this round, 39 since this process started); watching 15 repos for new commits; next look at 20:29 IST
