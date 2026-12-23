@@ -157,7 +157,7 @@ const providerOf = (model) => /^([a-z_]+)\//.exec(model)?.[1] ?? "google";
 const isLocal = (model) => providerOf(model) !== "google";
 /** Gemma refuses this setting. The model on this computer thinks only before it writes a whole file: an exact replacement takes it 12 seconds without, 60 with it. */
 function effortFor(state) {
-  if (isLocal(state.model)) return state.tools?.length === 1 ? [] : ["--reasoning-effort", "off"];
+  if (isLocal(state.model)) return process.env.NH_BUILD_THINK !== "1" && state.tools?.length === 1 ? [] : ["--reasoning-effort", "off"];
   return state.model.startsWith("gemma") ? [] : ["--reasoning-effort", EFFORT];
 }
 async function tirion(state, text) {
