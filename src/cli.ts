@@ -226,4 +226,4 @@ async function main() {
   }
 }
 
-main();
+await main().catch(console.error);
