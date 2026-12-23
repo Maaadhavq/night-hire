@@ -143,10 +143,13 @@ async function myTurn(model) {
 }
 async function tirion(state, text) {
   const how = state.session ? ["--resume", state.session] : ["--mode", "build"];
+  // The message holds all the files it needs. For files that don't exist yet there is nothing to read: a small model would go on reading until its requests are used up.
+  const fresh = !state.task.edits && state.task.writes.every((f) => !fs.existsSync(path.join(REPO, f)));
+  const tools = ["write_file", "apply_patch", "shell", "read_tool_output", ...(fresh ? [] : ["read_slice"])];
   const began = Date.now();
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", "google",
     "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "16",
-    ...["grep", "glob", "list_dir", "definition_search"].flatMap((t) => ["--deny-tool", t]), "-C", REPO], 2400, // the message holds all the files it needs
+    ...tools.flatMap((t) => ["--allow-tool", t]), "-C", REPO], 2400,
     (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, 200);
   const out = clean(r.out);
   state.session = /sess_[a-z0-9]+/.exec(out)?.[0] ?? state.session;
