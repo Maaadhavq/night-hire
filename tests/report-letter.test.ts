@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { letter } from "../src/report/letter.js";
 import { readNight } from "../src/report/night.js";
+import { page } from "../src/report/page.js";
 import { ready } from "../src/report/story.js";
 import { at, busyNight, image, NIGHT, nightOnDisk } from "./helpers/night.js";
 
@@ -204,4 +205,24 @@ test("the internet was gone for a while: the letter says when, and that nobody's
   const text = letter(readNight(n.input));
   assert.ok(text.includes("- The internet was gone from 02:30 to 02:50. I waited for it, because no project can be set up without it.\n"), text);
   assert.ok(text.includes("- The internet was gone from 07:00 until the end. I waited for it, because no project can be set up without it.\n"), text);
+});
+
+test("one pull request and one problem are one line each, not one line for every Python version", () => {
+  const n = nightOnDisk(), all = [image("3.12"), image("3.13"), image("3.14")], title = "Night Hire: raise pydantic from 2.10.4 to 2.12.0";
+  const pinned = (repo: string, v: string, fp: string, number: number) => {
+    n.check(repo, v, { status: "fail", cause: "no-wheel-for-python", summary: "A pinned version has no ready-made build for this Python.", fingerprint: fp });
+    n.fix(fp, repo, { title, pr: { number, url: `https://github.com/me/${repo}/pull/${number}` }, provenOn: all, gate: "OK" });
+  };
+  for (const v of ["3.12", "3.13", "3.14"]) {
+    pinned("beacon", v, v === "3.14" ? "bbbbbbbbbbb2" : "bbbbbbbbbbb1", 1);
+    n.check("pad", v, { status: "fail", cause: "missing-system-library", summary: "Setup needs the system library `libgomp.so.1`, which a clean machine doesn't have.", fingerprint: "bbbbbbbbbbb3" });
+  }
+  n.fix("bbbbbbbbbbb3", "pad", { status: "waiting", reason: "no free model quota at the time" });
+  pinned("shop", "3.14", "bbbbbbbbbbb4", 4);
+  const night = readNight(n.input), text = letter(night), html = page(night);
+  assert.deepEqual(night.projects.flatMap(ready).map((r) => `${r.repo} ${r.number}`), ["beacon 1", "shop 4"]);
+  assert.ok(text.includes("### Ready for your review (2)\n"), text);
+  assert.ok(text.includes("### Waiting for Tirion (1)\nNothing for you to do.\n\n- **pad**: Setup needs the system library `libgomp.so.1`, which a clean machine doesn't have (Python 3.12, 3.13, 3.14). Tirion takes it as soon as it has free quota again.\n"), text);
+  assert.ok(text.includes("P.S. 2 of these pull requests share one line: raise pydantic from 2.10.4 to 2.12.0."), text);
+  assert.ok(html.includes("Ready for your review (2)") && html.includes("Waiting for Tirion (1)"));
 });
