@@ -161,7 +161,7 @@ async function tirion(state, text) {
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", "google",
     "--build-base-model", state.model, ...(state.model.startsWith("gemma") ? [] : ["--reasoning-effort", EFFORT]), "--no-subagents", "--no-memory-auto-save", "--max-model-requests", String(state.requests ?? 16), ...small,
     ...tools.flatMap((t) => ["--allow-tool", t]), "-C", REPO], 2400,
-    (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, 200);
+    (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, state.patience ?? 200);
   const out = clean(r.out);
   state.session = /sess_[a-z0-9]+/.exec(out)?.[0] ?? state.session;
   if (state.session) state.sessions.add(state.session);
@@ -222,8 +222,9 @@ async function work_on(state, text) {
           goOnWithNext("stays overloaded");
           continue;
         }
-        say(`${state.task.id} the model is overloaded: trying again in a minute`);
-        await sleep(60);
+        say(`${state.task.id} the model is overloaded: trying again ${SMALL ? "at once" : "in a minute"}`);
+        await sleep(SMALL ? 5 : 60);
+        if (SMALL && !/^tool: /m.test(t.tail)) state.session = null; // it did nothing yet: the same message again, in a new session
         said = state.session ? `The model was overloaded. ${goOn(state.task)}` : said;
       } else return true; // whatever it was, the checks below decide
     }
@@ -327,7 +328,7 @@ async function buildInSteps(state, hint, wrong, finish) {
   const step = async (models, textFor, tools, requests) => {
     order.splice(0, order.length, ...new Set(models.filter((m) => !gone.has(m))));
     if (order.length === 0) { say(`${task.id} no free model is left for today`); return false; }
-    Object.assign(state, { session: null, model: order[0], textFor, tools, requests });
+    Object.assign(state, { session: null, model: order[0], textFor, tools, requests, patience: tools.length === 1 ? 180 : 75 });
     const head = git("rev-parse", "HEAD").out.trim(), text = textFor(order[0]);
     say(`${task.id} ${tools.length === 1 ? "one new file" : "a correction"}: ${text.length} characters for Tirion, ${order[0]}`);
     const went = await work_on(state, text);
