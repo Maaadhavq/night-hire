@@ -2,8 +2,8 @@
 import { type Job, type Answer } from "./types.js";
 import { checkFix } from "../guard.js";
 import { tryAgain, handOver } from "./handover.js";
-import { wholeDiff, fileAt, headSha, planAt } from "./job.js";
-import { stepCheck, shortName } from "./task.js";
+import { wholeDiff, fileAt, readmeAt, planAt } from "./job.js";
+import { stepCheck, machine } from "./task.js";
 
 function getSilencedLine(line: string): string | null {
   const silencingPatterns = [
@@ -40,10 +40,10 @@ export function guardFix(job: Job): Answer {
   }
 
   // 2. Run checkFix
-  const readmeBefore = fileAt(job, job.state.baseSha, "README.md");
-  const readmeAfter = fileAt(job, headSha(job), "README.md");
+  const readmeBefore = readmeAt(job, job.state.baseSha);
+  const readmeAfter = readmeAt(job, "HEAD");
   const reqsBefore = fileAt(job, job.state.baseSha, "requirements.txt");
-  const reqsAfter = fileAt(job, headSha(job), "requirements.txt");
+  const reqsAfter = fileAt(job, "HEAD", "requirements.txt");
 
   const guardResult = checkFix({
     diff,
@@ -74,7 +74,7 @@ export function guardFix(job: Job): Answer {
 
   // 3. Step check
   const planBefore = planAt(job, job.state.baseSha);
-  const planAfter = planAt(job, headSha(job));
+  const planAfter = planAt(job, "HEAD");
   const stepCheckResult = stepCheck(planBefore.plan.steps.length, planAfter.plan.steps.length);
 
   if (stepCheckResult) {
@@ -82,7 +82,7 @@ export function guardFix(job: Job): Answer {
     return tryAgain(job, {
       by: "guard",
       progress: false,
-      feedback: `The crew could not check the change: ${stepCheckResult}. Keep every setup command where a newcomer can copy it: in a fenced bash block, one command per line; the new hire has machine(${shortName(job.state.failure.image)}).`
+      feedback: `The crew could not check the change: ${stepCheckResult}. Keep every setup command where a newcomer can copy it: in a fenced bash block, one command per line; the new hire has ${machine(job.state.failure.image)}.`
     });
   }
 
