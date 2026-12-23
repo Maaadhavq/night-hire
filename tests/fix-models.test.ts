@@ -19,6 +19,7 @@ test("why a model stopped: its daily quota, its per-minute limit, or a busy prov
   assert.deepEqual([daily, minute, busy].map(m.overloaded), [false, false, true]);
   assert.equal(m.dailyQuotaUsedUp('{"status":"RESOURCE_EXHAUSTED","quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}'), true);
   assert.equal(m.dailyQuotaUsedUp("RESOURCE_EXHAUSTED quotaId GenerateRequestsPerMinutePerProjectPerModel-FreeTier limit: 15"), false);
+  for (const wait of ["9h3m", "23h12m", "1h"]) assert.equal(m.dailyQuotaUsedUp(`RESOURCE_EXHAUSTED: You exceeded your current quota. Please retry in ${wait}.`), true, `hours mean the day's quota: ${wait}`);
   assert.equal(m.perMinuteWait("429 rate limit"), 65, "no time given: a minute");
   assert.equal(m.perMinuteWait("429 rate limit, retry in 600s"), 120, "never more than two minutes at once");
   assert.equal(m.perMinuteWait("error: tool call failed"), null);

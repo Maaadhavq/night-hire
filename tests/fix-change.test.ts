@@ -16,6 +16,10 @@ test("a change in a few words", () => {
   assert.equal(describeChange(diff("requirements.txt", "+numpy>=2.1.0") + diff("README.md", "+pip install x")), "add numpy>=2.1.0", "requirements say more than the README");
 });
 
+test("a deleted file is named too", () => {
+  assert.equal(describeChange(diff("app.py", "-a", "+b") + diff("old.py", "deleted file mode 100644", "-x").replace("+++ b/old.py", "+++ /dev/null")), "change app.py, old.py");
+});
+
 test("a package that is in two files, or twice in one, is named once", () => {
   const twice = diff("requirements.txt", "-numpy>=1.26", "+numpy>=2.1.0") + diff("requirements-dev.txt", "-numpy>=1.26", "+numpy>=2.1.0");
   assert.equal(describeChange(twice), "change numpy to `numpy>=2.1.0`");

@@ -41,6 +41,7 @@ test("another way to do the same is marked", () => {
     ["pip install -r requirements.txt: false", "poetry install: true", "npm start: false"]);
   assert.deepEqual(marks(md("```bash", "pip install .", "# or, for development", "pip install -e .", "pytest", "", "app start", "# optional", "app seed", "# then", "app stop", "```")),
     ["pip install .: false", "pip install -e .: true", "pytest: true", "app start: false", "app seed: true", "app stop: false"]);
+  assert.deepEqual(marks(md("Or with Poetry:", "```bash", "poetry install", "", "# start it", "poetry run app", "```")), ["poetry install: true", "poetry run app: true"], "the introduction counts for the whole block");
   assert.deepEqual(marks(md("Order the parts first, then:", "```bash", "make", "```")), ["make: false"], "the word, not letters that look like it");
 });
 
