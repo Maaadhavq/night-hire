@@ -157,6 +157,13 @@ async function tirion(state, text) {
   return { ok: r.code === 0, tail: out.slice(-2500) };
 }
 
+/** What a session hears after a pause. A small model follows the last message, so that one names the next step. */
+function goOn(task) {
+  const missing = task.writes.filter((f) => !git("status", "--porcelain", "-uall", "--", f).out.trim());
+  if (!missing.length) return "Go on where you stopped.";
+  return `Nothing is written yet: ${missing.join(" and ")}. ${task.edits ? "Your next answer reads the place to change, the one after it makes all edits" : `Your next answer writes ${missing[0]}, complete, from the task above`}. No reading, no searching, no tests before that.`;
+}
+
 /** The free models left, the next one to use first. One that is used up is taken out, one that is overloaded goes to the end. */
 const order = [...new Set([arg("model") ?? MODELS[0], ...MODELS])];
 const gone = new Set(); // used up for today
@@ -188,11 +195,11 @@ async function work_on(state, text) {
       } else if (wait !== null && waits++ < 25) {
         say(`${state.task.id} per-minute limit: waiting ${wait} s`);
         await sleep(wait);
-        said = state.session ? "The limit has passed. Go on where you stopped." : said;
+        said = state.session ? `The limit has passed. ${goOn(state.task)}` : said;
       } else if (/requested permission|denied under fail-on-ask/i.test(t.tail) && nudges++ < 5) {
         const what = /permission: ([^\n]+)/.exec(t.tail)?.[1] ?? "that";
         say(`${state.task.id} permission refused: ${what.slice(0, 140)}`);
-        said = `Not allowed: ${what}. Stay inside this folder, without the network and without installing anything. Everything you need is in the task. Go on where you stopped.`;
+        said = `Not allowed: ${what}. Stay inside this folder, without the network and without installing anything. Everything you need is in the task. ${goOn(state.task)}`;
       } else if (busy(t.tail) && ++retries < 16) {
         if ((retries % 3 === 0 || t.tail.includes("stopped: no answer")) && order.length > 1) {
           order.push(order.shift());
@@ -201,7 +208,7 @@ async function work_on(state, text) {
         }
         say(`${state.task.id} the model is overloaded: trying again in a minute`);
         await sleep(60);
-        said = state.session ? "The model was overloaded. Go on where you stopped." : said;
+        said = state.session ? `The model was overloaded. ${goOn(state.task)}` : said;
       } else return true; // whatever it was, the checks below decide
     }
   } finally {
