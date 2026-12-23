@@ -377,7 +377,7 @@ export function diagnose({ repo, step, stdoutTail, stderrTail, errors = "", time
   if (["tests-fail", "port-never-opened", "unknown"].includes(result.cause) && errorLines.length > 0) {
     let resolved = false;
     for (const errLine of errorLines) {
-      const cleanErr = errLine.replace(/\s*\(\d+\s+times\)\s*$/, "");
+      const cleanErr = errLine.replace(/\s{0,9}\(\d{1,9}\s{1,9}times\)\s{0,9}$/, "");
       const dErr = diagnoseText(cleanErr, "", false);
       if (!["tests-fail", "port-never-opened", "unknown"].includes(dErr.cause)) {
         result = dErr;

@@ -123,7 +123,7 @@ function renderSvg(night: Night): string {
   for (const ev of events) {
     if (ev.kind === "CHAOS") {
       const ts = Date.parse(ev.ts);
-      if (isNaN(ts) || ts < start || ts > end) continue;
+      if (Number.isNaN(ts) || ts < start || ts > end) continue;
       const x = 20 + ((ts - start) / durationMs) * 720;
       svg += `<line x1="${x}" y1="18" x2="${x}" y2="74" stroke="var(--kill)" stroke-width="2"/>`;
       if (x - lastTextX >= 60) {
