@@ -15,8 +15,10 @@ const REPO = process.cwd();
 const INBOX = process.env.NH_INBOX ?? path.join(REPO, "docs", "tirion-prompts"); // tasks, and tests that are not in the repo yet
 const TESTS_FROM = process.env.NH_TESTS ?? path.join(REPO, "tests");
 const MODELS = (process.env.NH_BUILD_MODELS ?? "gemini-3.5-flash-lite,gemini-3.1-flash-lite").split(",");
+/** Better models with few free requests a day: they start the hard tasks ("strong"), and take over any task that is still red after three rounds. */
+const STRONG = (process.env.NH_BUILD_STRONG ?? "gemini-4-hydrogen,gemini-3.6-flash,gemini-3.5-flash").split(",").filter(Boolean);
 const EFFORT = process.env.NH_BUILD_EFFORT ?? "medium";
-const ROUNDS = Number(process.env.NH_BUILD_ROUNDS ?? 5);
+const ROUNDS = Number(process.env.NH_BUILD_ROUNDS ?? 6);
 const SECOND = Number(process.env.NH_BUILD_SECOND_MS ?? 1000); // the rehearsal makes waiting short
 const trackFile = process.argv[2];
 const work = path.join(os.homedir(), ".night-hire", "build", path.basename(REPO));
@@ -29,7 +31,8 @@ function say(text) {
   fs.appendFileSync(path.join(work, "build.log"), `${line}\n`);
 }
 const sleep = (seconds) => new Promise((done) => setTimeout(done, seconds * SECOND));
-const git = (...args) => { const r = spawnSync("git", args, { cwd: REPO, encoding: "utf8" }); return { code: r.status, out: `${r.stdout}${r.stderr}` }; };
+const GIT = ["/usr/bin/git", "/usr/local/bin/git", "/opt/homebrew/bin/git"].find((f) => fs.existsSync(f)) ?? "git";
+const git = (...args) => { const r = spawnSync(GIT, args, { cwd: REPO, encoding: "utf8" }); return { code: r.status, out: `${r.stdout}${r.stderr}` }; };
 function commit(paths, subject, body) {
   git("add", "-A", "--", ...paths);
   if (git("diff", "--cached", "--quiet").code === 0) return false;
@@ -66,11 +69,13 @@ const testPath = (t) => path.join("tests", t);
 const done = () => git("log", "--format=%s", "-300").out.split("\n");
 /** Puts the task and its tests into the repo, as a commit of their own: the tests are red until Tirion has done its part. */
 function bring(task) {
-  const plain = (p) => (fs.statSync(p).isDirectory() ? fs.readdirSync(p).forEach((f) => plain(path.join(p, f))) : fs.chmodSync(p, 0o644)); // files from a Windows folder arrive as programs
+  /** Copies what is in a file or folder, not its mode: files from a Windows folder would arrive as programs. */
   const copy = (from, to) => {
-    if (path.resolve(from) === path.resolve(REPO, to)) return;
-    fs.cpSync(from, path.join(REPO, to), { recursive: true });
-    plain(path.join(REPO, to));
+    const there = path.join(REPO, to);
+    if (path.resolve(from) === path.resolve(there)) return;
+    if (fs.statSync(from).isDirectory()) return fs.readdirSync(from).forEach((f) => copy(path.join(from, f), path.join(to, f)));
+    fs.mkdirSync(path.dirname(there), { recursive: true });
+    fs.writeFileSync(there, fs.readFileSync(from));
   };
   const spec = path.join("docs", "tirion-prompts", task.spec);
   copy(path.join(INBOX, task.spec), spec);
@@ -91,7 +96,8 @@ function exportsOf(file) {
     if (/^(\/\/|\/\*\*.*\*\/)/.test(lines[i - 1] ?? "")) out.push(lines[i - 1]);
     const block = /^export (interface|type|class|enum)\b/.test(lines[i]) && !/[;}]\s*$/.test(lines[i]);
     if (block) while (i < lines.length && !/^\}|;\s*$/.test(lines[i]) || /^\s/.test(lines[i] ?? "")) out.push(lines[i++]);
-    out.push(block ? lines[i] : lines[i].replace(/\s*\{\s*$/, " { … }").slice(0, 400));
+    const head = lines[i]?.trimEnd() ?? "";
+    out.push(!block && head.endsWith("{") ? `${head.slice(0, 400)} … }` : head.slice(0, 400));
   }
   return out.join("\n");
 }
@@ -114,7 +120,7 @@ function promptFor(task, hint) {
 const usedUp = (s) => /RESOURCE_EXHAUSTED|exceeded your current quota|quota exceeded/i.test(s) && /per ?day|retry in \d+h|limit: (500|1000|1500|20)\b/i.test(s) && !/per ?minute/i.test(s);
 function minuteLimit(s) {
   if (usedUp(s) || !/RESOURCE_EXHAUSTED|exceeded your current quota|rate limit|\b429\b/i.test(s)) return null;
-  const m = /(?:wait|retry in) (\d+)(?:\.\d+)?s/i.exec(s);
+  const m = /(?:wait|retry in) (\d{1,6})(?:\.\d{1,9})?s/i.exec(s);
   return Math.min(120, Number(m?.[1] ?? 60) + 5);
 }
 const busy = (s) => !/RESOURCE_EXHAUSTED/i.test(s) && /high demand|overloaded|UNAVAILABLE|server error|\b50[023]\b|stopped: no answer/i.test(s);
@@ -125,17 +131,19 @@ async function tirion(state, text) {
   const began = Date.now();
   const r = await run("tirion", [...how, "--prompt", text, "--prompt-permission-mode", "fail-on-ask", "--build-provider-profile", "google",
     "--build-base-model", state.model, "--reasoning-effort", EFFORT, "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "60", "-C", REPO], 2400,
-    (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, 300);
+    (line) => { const l = clean(line).trim(); if (/^(tool|permission|tirion): /.test(l)) console.log(`           ${l.slice(0, 160)}`); }, 200);
   const out = clean(r.out);
   state.session = /sess_[a-z0-9]+/.exec(out)?.[0] ?? state.session;
   state.said += `\n===== ${new Date().toISOString()} ${state.model}\n----- to Tirion\n${text.length > 3000 ? `${text.slice(0, 3000)}\n[… ${text.length - 3000} more characters: the files named in the task]` : text}\n----- from Tirion\n${out.trim()}\n`;
-  const calls = /(\d+) tool calls?/.exec(out)?.[1] ?? "?";
+  const calls = /\b(\d{1,5}) tool calls?/.exec(out)?.[1] ?? "?";
   say(`${state.task.id} Tirion ${r.code === 0 ? "finished" : `stopped (exit ${r.code})`} after ${Math.round((Date.now() - began) / 1000)} s, ${calls} tool calls, ${state.model}, ${state.session}`);
   return { ok: r.code === 0, tail: out.slice(-2500) };
 }
 
 /** The free models left, the next one to use first. One that is used up is taken out, one that is overloaded goes to the end. */
 const order = [...new Set([arg("model") ?? MODELS[0], ...MODELS])];
+const gone = new Set(); // used up for today
+const helpers = () => STRONG.filter((m) => !order.includes(m) && !gone.has(m));
 /** Keeps one Tirion session going over limits and permission questions. False: no free model is left. */
 async function work_on(state, text) {
   let said = text, waits = 0, nudges = 0, retries = 0;
@@ -149,7 +157,7 @@ async function work_on(state, text) {
     if (t.ok) return true;
     const wait = minuteLimit(t.tail);
     if (usedUp(t.tail)) {
-      order.shift();
+      gone.add(order.shift());
       if (order.length === 0) { say(`${state.task.id} no free model is left for today`); return false; }
       goOnWithNext("has used up its free quota for today");
     } else if (wait !== null && waits++ < 25) {
@@ -186,7 +194,12 @@ function tidy(task) {
   if (foreign.length) say(`${task.id} took back changes to ${foreign.join(", ")}`);
   return foreign;
 }
-const testRun = (files) => run("node", ["--import", "tsx", "--test", "--test-reporter=spec", ...files], 240);
+/** A few test files at a time. With `turn`, only one of the build folders on this computer runs its tests at once: four of them together fill its memory. */
+const testRun = (files, turn) => {
+  const cmd = ["timeout", "-k", "5", "300", "node", "--import", "tsx", "--test", "--test-concurrency=6", "--test-reporter=spec", ...files];
+  if (turn) cmd.unshift("flock", path.join(work, "..", "tests.lock"));
+  return run(cmd[0], cmd.slice(1), 1500);
+};
 function failures(out) {
   const at = out.indexOf("failing tests:");
   const lines = (at < 0 ? out.slice(-6000) : out.slice(at)).split("\n").filter((l) => !/^\s+at |node:internal|generatedMessage|^\s*$/.test(l)).map((l) => l.slice(0, 400));
@@ -201,12 +214,10 @@ async function check(task) {
   const wrong = [];
   if (types.code !== 0) wrong.push(`\`npx tsc -p . --noEmit\` says:\n${types.out.trim().split("\n").slice(0, 40).join("\n")}`);
   if (tests.code !== 0) wrong.push(`\`node --import tsx --test ${own.join(" ")}\` fails:\n${failures(tests.out)}`);
-  if (wrong.length === 0) {
+  if (wrong.length === 0 && process.env.NH_BUILD_REHEARSAL !== "1") { // a rehearsal with a stand-in for Tirion runs them once, at its end
     const all = fs.readdirSync(path.join(REPO, "tests")).filter((f) => f.endsWith(".test.ts")).map(testPath);
-    const halves = [all.filter((_, i) => i % 2 === 0), all.filter((_, i) => i % 2 === 1)];
-    const results = await Promise.all(halves.map(testRun));
-    const red = results.filter((r) => r.code !== 0);
-    if (red.length) wrong.push(`Your task's own tests pass, but other tests in this repository fail now:\n${red.map((r) => failures(r.out)).join("\n").slice(0, 7000)}`);
+    const results = await testRun(all, true);
+    if (results.code !== 0) wrong.push(`Your task's own tests pass, but other tests in this repository fail now:\n${failures(results.out)}`);
   }
   return wrong.length ? wrong.join("\n\n") : null;
 }
@@ -217,6 +228,9 @@ async function build(task, hint) {
   const subject = `Tirion: ${task.what} (task ${task.id})`;
   if (done().includes(subject)) { say(`${task.id} is built already`); return true; }
   bring(task);
+  for (const m of STRONG) if (!MODELS.includes(m) && order.includes(m)) order.splice(order.indexOf(m), 1); // they helped with the task before
+  if (task.strong) order.unshift(...helpers());
+  if (order.length === 0) { say(`${task.id} no free model is left for today`); return false; }
   const already = git("status", "--porcelain", "-uall", "--", ...task.writes).out.trim();
   const state = { task, model: order[0], session: null, said: "", prompt: promptFor(task, hint) };
   say(`${task.id} ${task.what}: ${state.prompt.length} characters for Tirion, ${state.model}`);
@@ -235,6 +249,14 @@ async function build(task, hint) {
       return true;
     }
     say(`${task.id} round ${round} is red: ${wrong.split("\n").find((l) => /error TS|✖ (?!failing)|missing/.test(l))?.trim().slice(0, 170) ?? wrong.slice(0, 170)}`);
+    const better = round === 3 ? helpers() : [];
+    if (better.length) {
+      order.unshift(...better);
+      Object.assign(state, { model: order[0], session: null });
+      say(`${task.id} still red after ${round} rounds: ${state.model} takes over in a new session`);
+      text = `${state.prompt}\n\nAn earlier session wrote the files of this task, but they are still wrong. Read them, then correct them, or write them again from the task. What is wrong now:\n\n${wrong}`;
+      continue;
+    }
     const back = foreign.length ? `I took back your changes to ${foreign.join(", ")}: this task doesn't name them.\n\n` : "";
     text = `${back}${wrong}\n\nCorrect this in ${task.writes.join(", ")}. If one function is wrong in several places, write it again from the task instead of patching it. Never change a test. Then run the checks yourself.`;
   }
@@ -246,8 +268,14 @@ async function build(task, hint) {
 
 const SONAR = "https://sonarcloud.io/api", PROJECT = "Maaadhavq_night-hire";
 const ask = async (query) => (await fetch(`${SONAR}/${query}`, { signal: AbortSignal.timeout(20_000) })).json();
-/** Waits until SonarQube has read the last commit of the pull request, then turns what it found in our code into a task. */
-async function sonarTask(pr) {
+/** What helps with the rules that come up most, in our own words. */
+const ADVICE = {
+  S8786: "A pattern is slow on long lines when two parts next to each other can match the same characters (`\\s*` before `.*`, `.+` before `[^x]*`). Let them exclude each other, limit how often a part may repeat (`{0,200}`), or use plain string methods: `indexOf`, `startsWith`, `endsWith`, `trim`, `split`.",
+  S4036: "Start programs with the fixed paths from `src/bins.ts`, never by name.",
+};
+ADVICE.S5852 = ADVICE.S8786;
+/** Waits until SonarQube has read the last commit of the pull request, then says what it found in our code. */
+async function sonarFindings(pr) {
   const head = git("rev-parse", "HEAD").out.trim();
   for (let i = 0; ; i++) {
     const seen = (await ask(`project_pull_requests/list?project=${PROJECT}`)).pullRequests?.find((p) => p.key === pr);
@@ -255,20 +283,33 @@ async function sonarTask(pr) {
     if (i === 45) throw new Error("SonarQube has not read the last commit after 15 minutes");
     await sleep(20);
   }
-  const found = (await ask(`issues/search?componentKeys=${PROJECT}&pullRequest=${pr}&resolved=false&ps=300`)).issues
-    .map((i) => ({ file: i.component.split(":")[1], line: i.line ?? 1, rule: i.rule, message: i.message })).filter((i) => /^(src|bin)\//.test(i.file)).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
-  if (found.length === 0) return null;
-  const n = done().filter((l) => l.startsWith("Tirion: what SonarQube found")).length + 1, spec = `sonarqube-${n}.md`;
-  const text = [`SonarQube reads every pull request of this repository. On pull request #${pr} it found ${found.length} problem(s) in the code.`,
-    "Correct each one at its cause, without changing what the code does. Never silence a rule. Change only what a finding needs: small edits, not a rewrite.",
-    found.map((i) => `- \`${i.file}\` line ${i.line}: ${i.message} (${i.rule})\n  \`${(fs.readFileSync(path.join(REPO, i.file), "utf8").split("\n")[i.line - 1] ?? "").trim().slice(0, 300)}\``).join("\n"),
-    "Tests: `node --import tsx --test tests/*.test.ts`"].join("\n\n");
-  fs.writeFileSync(path.join(INBOX, spec), `${text}\n`);
-  const files = [...new Set(found.map((i) => i.file))];
-  return { id: `S${n}`, spec, what: `what SonarQube found on pull request #${pr}`, writes: files, reads: files, tests: [] };
+  const issues = (await ask(`issues/search?componentKeys=${PROJECT}&pullRequest=${pr}&resolved=false&ps=300`)).issues ?? [];
+  const hotspots = (await ask(`hotspots/search?projectKey=${PROJECT}&pullRequest=${pr}&status=TO_REVIEW&ps=300`)).hotspots ?? [];
+  return [...issues, ...hotspots].map((i) => ({ file: i.component.split(":")[1], line: i.line ?? 1, rule: (i.rule ?? i.ruleKey).split(":").pop(), message: i.message }))
+    .filter((i) => /^(src|bin)\//.test(i.file)).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+}
+/** The findings as tasks for Tirion: file by file, and not more than six in one task when a file allows it. */
+function sonarTasks(pr, found) {
+  const parts = [];
+  for (const file of new Set(found.map((i) => i.file))) {
+    const here = found.filter((i) => i.file === file), last = parts.at(-1);
+    if (last && last.length + here.length <= 6) last.push(...here); else parts.push(here);
+  }
+  const first = done().filter((l) => l.startsWith("Tirion: what SonarQube found")).length + 1;
+  return parts.map((part, k) => {
+    const n = first + k, spec = `sonarqube-${n}.md`, files = [...new Set(part.map((i) => i.file))], names = files.map((f) => path.basename(f));
+    const advice = [...new Set(part.map((i) => ADVICE[i.rule]).filter(Boolean))];
+    const text = [`SonarQube reads every pull request of this repository. On pull request #${pr} it found ${part.length === 1 ? "this problem" : `these ${part.length} problems`}.`,
+      "Correct each one at its cause, without changing what the code does. Never silence a rule. Change only what a finding needs: small edits, not a rewrite.",
+      part.map((i) => `- \`${i.file}\` line ${i.line}: ${i.message} (${i.rule})\n  \`${(fs.readFileSync(path.join(REPO, i.file), "utf8").split("\n")[i.line - 1] ?? "").trim().slice(0, 300)}\``).join("\n"),
+      ...(advice.length ? [advice.join("\n\n")] : []),
+      "Tests: `node --import tsx --test tests/*.test.ts`"].join("\n\n");
+    fs.writeFileSync(path.join(INBOX, spec), `${text}\n`);
+    return { id: `S${n}`, spec, what: `what SonarQube found on pull request #${pr} in ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`, writes: files, reads: files, tests: [] };
+  });
 }
 
-const tasks = trackFile === "sonarqube" ? [await sonarTask(arg("pr"))].filter(Boolean) : JSON.parse(fs.readFileSync(path.join(INBOX, trackFile), "utf8"));
+const tasks = trackFile === "sonarqube" ? sonarTasks(arg("pr"), await sonarFindings(arg("pr"))) : JSON.parse(fs.readFileSync(path.join(INBOX, trackFile), "utf8"));
 if (process.argv.includes("--dry")) { console.log(tasks.map((t) => `${JSON.stringify(t)}\n${fs.readFileSync(path.join(INBOX, t.spec), "utf8")}`).join("\n")); process.exit(0); }
 const from = arg("only") ?? arg("from");
 const start = from ? tasks.findIndex((t) => t.id === from) : 0;
