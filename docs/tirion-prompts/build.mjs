@@ -108,12 +108,14 @@ function promptFor(task, hint) {
   return [
     fs.readFileSync(path.join(REPO, "docs", "tirion-prompts", task.spec), "utf8").trim(),
     `Files you write: ${task.writes.join(", ")}`,
-    "How to work: write each file whole, in one go. Then run the types and the tests of this task, and correct what fails. Don't run the other tests: the build script does that after you. The rules for this repository are in AGENTS.md. The files you need are below, so don't search for them; read others only when something is missing.",
+    `How to work: ${task.edits ? "change only what the task names, with small edits (apply_patch)" : "write each file whole, in one go"}. Then run the types and the tests of this task, and correct what fails. Don't run the other tests: the build script does that after you. The rules for this repository are in AGENTS.md. The files you need are below, so don't search for them; read others only when something is missing.`,
     ...(hint ? [`A hint from the reviewer: ${hint}`] : []),
     "## Files you need",
     ...shown,
     // A small model follows the end of a long message best, and every look around sends all of it again: that eats the free tokens per minute.
-    `## Begin\n\nYou have about 12 tool calls for all of this: one to write each file, the others to run the tests and to correct. Spend none on reading or searching: everything above is current and complete, and older versions in this repository differ from the task on purpose. Your first tool call writes ${task.writes.find((f) => !fs.existsSync(path.join(REPO, f))) ?? task.writes[0]}, complete.`,
+    task.edits
+      ? "## Begin\n\nYou have about 12 tool calls for all of this. Spend none on reading or searching: everything above is current and complete. Your first tool call makes the first edit."
+      : `## Begin\n\nYou have about 12 tool calls for all of this: one to write each file, the others to run the tests and to correct. Spend none on reading or searching: everything above is current and complete, and older versions in this repository differ from the task on purpose. Your first tool call writes ${task.writes.find((f) => !fs.existsSync(path.join(REPO, f))) ?? task.writes[0]}, complete.`,
   ].join("\n\n");
 }
 
@@ -343,7 +345,7 @@ function sonarTasks(pr, found) {
       ...(advice.length ? [advice.join("\n\n")] : []),
       "Tests: `node --import tsx --test tests/*.test.ts`"].join("\n\n");
     fs.writeFileSync(path.join(INBOX, spec), `${text}\n`);
-    return { id: `S${n}`, spec, what: `what SonarQube found on pull request #${pr} in ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`, writes: files, reads: files, tests: [] };
+    return { id: `S${n}`, spec, what: `what SonarQube found on pull request #${pr} in ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`, writes: files, reads: files, tests: [], edits: true };
   });
 }
 
@@ -355,5 +357,6 @@ if (start < 0) throw new Error(`no task ${from} in ${trackFile}`);
 const todo = arg("only") ? [tasks[start]] : tasks.slice(start);
 const finished = done(), isBuilt = (task) => finished.includes(title(task));
 const next = todo.find((task) => !isBuilt(task)); // a hint is about the first part that isn't built yet
+if (next && process.argv.includes("--edit")) next.edits = true; // its draft is good: small corrections, not a new file
 for (const task of todo) if (!(await build(task, task === next ? arg("hint") : undefined))) process.exit(3);
 say(`all ${todo.length} task(s) of ${trackFile} are built`);
